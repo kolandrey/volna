@@ -3,7 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = make(); else root.Model = make();
 })(typeof self !== 'undefined' ? self : this, function () {
   const MIN_RISK = 0.003;      // сделки со стопом ближе 0,3 % не берём (правило владельца)
-  const FEE = 0.0005;          // комиссия биржи за сторону, условная
+  const FEE = 0.0005;          // комиссия биржи за сторону, условная; только для галочки в аналитике
   const SHARES = { v1: [0.25, 0.75], v2: [0.25, 0.25, 0.5] };
   const STRATEGIES = [
     ['c1', '№ 1', 'Слом волны C'], // № 2 нет: в её файле лежат и отсеянные сетапы, отличить их пока нельзя
@@ -51,17 +51,16 @@
   }
 
   const sign = p => p.dir === 'long' ? 1 : -1;
-  // Размер от риска: на стопе теряем заданную долю депозита. 1 R = 1% депозита, риск 1,5% = 1,5 R. Комиссии входят в этот убыток. Плеча в расчёте нет.
-  const perCoin = p => Math.abs(p.entry - p.stop) + FEE * (p.entry + p.stop); // убыток на стопе с одной монеты, с комиссиями
+  // Размер от риска: на стопе теряем заданную долю депозита. 1 R = 1% депозита, риск 1,5% = 1,5 R. Комиссий и плеча в расчёте нет (решение владельца).
   function size(sig, set, balance) {
     const unit = balance / 100, loss = set.rmode === 'usd' ? +set.riskUsd : unit * set.risk, gap = Math.abs(sig.entry - sig.stop);
-    const qty = loss / perCoin(sig), notional = qty * sig.entry, d = sign(sig);
-    const win = SHARES[set.exit].reduce((a, s, i) => a + s * qty * ((sig.targets[i] - sig.entry) * d - FEE * (sig.targets[i] + sig.entry)), 0);
+    const qty = loss / gap, notional = qty * sig.entry, d = sign(sig);
+    const win = SHARES[set.exit].reduce((a, s, i) => a + s * qty * (sig.targets[i] - sig.entry) * d, 0);
     let error = '';
     if (!(balance > 0)) error = 'На счёте нет денег.';
     else if (!(loss > 0)) error = 'Укажите риск на сделку.';
     else if (gap / sig.entry < MIN_RISK) error = 'Стоп слишком близко ко входу, такие сделки не берём.';
-    return { qty, notional, loss, unit, r: loss / unit, win, fees: notional * FEE * 2, error };
+    return { qty, notional, loss, unit, r: loss / unit, win, error };
   }
   function order(sig, sz, set, price, now) {
     return {
@@ -72,9 +71,9 @@
   }
   function exitPart(p, share, px) {
     const q = p.qty * share;
-    p.pnl += q * (px - p.entry) * sign(p) - q * px * FEE; p.volume += q * px; p.left = Math.max(0, +(p.left - share).toFixed(6));
+    p.pnl += q * (px - p.entry) * sign(p); p.volume += q * px; p.left = Math.max(0, +(p.left - share).toFixed(6));
   }
-  function open(p, t) { p.st = 'open'; p.opened = t; p.pnl -= p.qty * p.entry * FEE; p.volume += p.qty * p.entry; }
+  function open(p, t) { p.st = 'open'; p.opened = t; p.volume += p.qty * p.entry; }
   function close(p, px, t, why) { if (p.left > 0) exitPart(p, p.left, px); p.st = 'closed'; p.closedAt = t; p.why = why; }
   // Один шаг цены (тик: hi = lo). Внутри одной свечи стоп проверяется раньше целей.
   function step(p, hi, lo, t) {
@@ -96,7 +95,7 @@
     if (!p.atBe && (fav - p.be) * d >= 0) { p.atBe = true; p.stopNow = p.entry; ev.push('tobe'); }
     return ev;
   }
-  const risked = p => p.qty * perCoin(p);                    // сколько $ теряем на первом стопе
+  const risked = p => p.qty * Math.abs(p.entry - p.stop);                    // сколько $ теряем на первом стопе
   const atRisk = p => p.atBe ? 0 : risked(p) * p.left;       // сколько под риском сейчас
   const inR = (p, usd) => usd / (p.unit || 100);
   const floating = (p, px) => p.st === 'open' ? p.qty * p.left * (px - p.entry) * sign(p) : 0;

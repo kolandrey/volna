@@ -13,7 +13,7 @@ const PLANS = [
   ['auto', 'Автоматический', 'Приложение открывает и ведёт сделки', ['Всё из тарифа «Сигналы»', 'Позиции открываются сами', 'Стоп, цели и безубыток ведёт сервер', 'Ограничение числа сделок сразу']]
 ];
 const DEF = { plan: 'free', start: 10000, set: { strat: 'c3', rmode: 'pct', risk: 1, riskUsd: 100, exit: 'v1', auto: false, max: 5 }, orders: [], feed: [], unread: 0, tests: [], known: {}, ex: '', last: 0,
-  notif: Object.fromEntries(Object.keys(NOTIF).map(k => [k, true])), a: { view: 'strat', filt: 0, per: 'all', from: '', to: '', dep: 1000, risk: 1, comp: true, fee: true, days: 30 }, sig: 'now' };
+  notif: Object.fromEntries(Object.keys(NOTIF).map(k => [k, true])), a: { view: 'strat', filt: 0, per: 'all', from: '', to: '', dep: 1000, risk: 1, comp: true, fees: false, days: 30 }, sig: 'now' };
 let S = structuredClone(DEF);
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) S = { ...S, ...o, set: { ...DEF.set, ...o.set }, notif: { ...DEF.notif, ...o.notif }, a: { ...DEF.a, ...o.a } }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -122,7 +122,7 @@ function vSignals() {
 }
 function vTrades() {
   const act = active(), done = S.orders.filter(o => o.st === 'closed' || o.st === 'cancelled'), fl = act.reduce((a, o) => a + M.floating(o, pxOf(o)), 0), b = balance();
-  return `<h1>Сделки</h1><p class="mut">Демо-счёт. Настоящие деньги и биржи не участвуют.</p>
+  return `<h1>Сделки</h1><p class="mut">Демо-счёт. Настоящие деньги и биржи не участвуют. Результаты без комиссии биржи.</p>
   <dl class="kpi"><div><dt>Баланс</dt><dd>${usd(b)}</dd></div><div><dt>Открытая прибыль</dt><dd class="${cls(fl)}">${sg(fl, usd)}</dd></div><div><dt>Под риском сейчас</dt><dd>${num(act.reduce((a, o) => a + M.atRisk(o), 0) / b * 100, 2)} R</dd></div></dl>
   ${act.length ? `<div class="grid">${act.map(o => { const px = pxOf(o), f = M.floating(o, px), lo = Math.min(o.stop, o.entry) * .99, hi = Math.max(o.stop, ...o.targets) * 1.005, a = o.dir === 'long' ? lo : Math.min(...o.targets) * .995, z = o.dir === 'long' ? hi : o.stop * 1.01;
     return `<article class="box"><div class="row"><span class="dir ${o.dir === 'long' ? 'up' : 'dn'}">${DIR[o.dir]} ETH</span><small>${o.test ? 'Пробная' : ''} ${o.st === 'pending' ? 'ждёт входа' : o.atBe ? 'стоп в безубытке' : 'открыта'}</small></div>
@@ -135,14 +135,14 @@ function vTrades() {
 }
 function rows() {                // сделки для аналитики: [время, R, $]; 1 R = 1% депозита, поэтому риск уже внутри R
   const a = S.a; let l = a.view === 'me' ? S.orders.filter(o => o.st === 'closed').map(o => [o.closedAt, M.inR(o, o.pnl), o.pnl])
-    : M.withFees(D.trades[S.set.strat] || [], D.setups[S.set.strat] || []).filter(t => (t[3] & a.filt) === a.filt).map(t => [t[0], ((S.set.exit === 'v1' ? t[1] : t[2]) - (a.fee ? t[4] || 0 : 0)) * a.risk]);
+    : M.withFees(D.trades[S.set.strat] || [], D.setups[S.set.strat] || []).filter(t => (t[3] & a.filt) === a.filt).map(t => [t[0], ((S.set.exit === 'v1' ? t[1] : t[2]) - (a.fees ? t[4] || 0 : 0)) * a.risk]);
   let from = 0, to = Infinity; if (a.per === '30' || a.per === '7') from = Date.now() - a.per * 864e5;
   if (a.per === 'own') { if (a.from) from = new Date(a.from + 'T00:00').getTime(); if (a.to) to = new Date(a.to + 'T23:59:59').getTime(); }
   return l.filter(t => t[0] >= from && t[0] <= to).sort((x, y) => x[0] - y[0]);
 }
 let chartData = null;
 function vStats() {
-  const a = S.a, me = a.view === 'me', l = rows(), rs = l.map(t => t[1]), s = M.stats(rs, !me && a.fee ? 0.35 * a.risk : 0.001), dep = me ? S.start : a.dep;
+  const a = S.a, me = a.view === 'me', l = rows(), rs = l.map(t => t[1]), s = M.stats(rs, !me && a.fees ? 0.35 * a.risk : 0.001), dep = me ? S.start : a.dep;
   const eq = me ? l.reduce((o, t) => (o.push((o.at(-1) ?? S.start) + t[2]), o), []) : M.equity(rs, a.dep, 1, a.comp), end = eq.at(-1) ?? dep;
   const span = l.length ? Math.max(1, (l.at(-1)[0] - l[0][0]) / 864e5) : 1, fdep = me ? balance() : a.dep, fc = M.forecast(rs, l.length / span, a.days, fdep, 1, a.comp), last = fc && fc.points.at(-1);
   const days = {}; l.forEach(t => { const k = day(t[0]); days[k] = (days[k] || 0) + t[1]; });
@@ -153,13 +153,13 @@ function vStats() {
   ${me ? '' : `<label>Стратегия<select id="a-strat" data-set="strat">${opts(M.STRATEGIES.map(x => [x.k, x.no + ' ' + x.name]), S.set.strat)}</select></label><label>Фильтр<select id="a-filt" data-a="filt">${opts([[0, 'Все сделки'], [1, 'С фильтром RSI'], [2, 'С дивергенцией'], [3, 'RSI и дивергенция']], a.filt)}</select></label>
   <label>Депозит, $<input type="number" id="a-dep" data-a="dep" min="1" value="${a.dep}"></label><label>Риск на сделку, %<input type="number" id="a-risk" data-a="risk" min="0.1" max="10" step="0.1" value="${a.risk}"></label>`}</div>
   <div class="row n tick"><input type="checkbox" id="a-comp" data-a="comp" ${a.comp ? 'checked' : ''}><label for="a-comp">Сложный процент: риск растёт вместе с депозитом</label></div>
-  ${me ? '' : `<div class="row n tick"><input type="checkbox" id="a-fee" data-a="fee" ${a.fee ? 'checked' : ''}><label for="a-fee">Вычесть комиссии биржи, 0,05% за вход и за выход</label></div>`}
+  ${me ? '' : `<div class="row n tick"><input type="checkbox" id="a-fee" data-a="fees" ${a.fees ? 'checked' : ''}><label for="a-fee">Вычесть примерную комиссию: 0,05% за вход и за выход</label></div>`}
   ${l.length ? `<dl class="kpi"><div><dt>Прибыль</dt><dd class="${cls(end - dep)}">${sg(end - dep, usd)}</dd></div><div><dt>Винрейт</dt><dd>${num(s.rate * 100, 0)}%</dd></div><div><dt>Сделок</dt><dd>${s.n}</dd></div><div><dt>Итог</dt><dd class="${cls(s.sum)}">${R(s.sum)}</dd></div></dl>
   <h2>Рост депозита</h2><div class="ch" id="c-eq"></div><h2>Результат по дням</h2><div class="ch" id="c-day"></div>
   <h2>Качество сделок</h2><div class="scroll"><table><tbody>${[['В плюс', s.win], ['В безубыток', s.zero], ['В минус', s.loss], ['Средний результат сделки', R(s.avg)], ['Прибыль на 1 R убытка', s.pf ? num(s.pf) : 'нет убытков'], ['Самая глубокая просадка', '−' + num(s.dd, 1) + ' R'], ['Стопов подряд, не больше', s.streak]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</tbody></table></div>
   <h2>Прогноз</h2>${seg('days', a.days, [[30, '1 месяц'], [90, '3 месяца'], [180, '6 месяцев']])}
   ${fc ? `<dl class="kpi"><div><dt>Плохой исход</dt><dd>${usd(last.lo, 0)}</dd></div><div><dt>Средний исход</dt><dd>${usd(last.mid, 0)}</dd></div><div><dt>Хороший исход</dt><dd>${usd(last.hi, 0)}</dd></div></dl><div class="ch" id="c-fc"></div>
-  <div class="note warn">Это не обещание дохода. Расчёт повторяет прошлые сделки в случайном порядке, а истории всего ${num(span, 0)} дн. и ${s.n} сделок. ${a.filt && !me ? 'Фильтр к тому же подобран на этих же сделках. ' : ''}В минусе заканчивают ${num(fc.lossShare * 100, 0)}% вариантов. Комиссии биржи ${me || a.fee ? 'учтены' : 'не вычтены'}, фандинг не учтён.</div>` : '<div class="note">Для прогноза нужно хотя бы пять закрытых сделок.</div>'}
+  <div class="note warn">Это не обещание дохода. Расчёт повторяет прошлые сделки в случайном порядке, а истории всего ${num(span, 0)} дн. и ${s.n} сделок. ${a.filt && !me ? 'Фильтр к тому же подобран на этих же сделках. ' : ''}В минусе заканчивают ${num(fc.lossShare * 100, 0)}% вариантов. Комиссии биржи ${!me && a.fees ? 'учтены примерно' : 'не вычтены'}, фандинг не учтён.</div>` : '<div class="note">Для прогноза нужно хотя бы пять закрытых сделок.</div>'}
   <details><summary>Все сделки таблицей</summary><div class="scroll"><table><thead><tr><th>Закрыта</th><th>Результат</th><th>Депозит</th></tr></thead><tbody>${l.map((t, i) => `<tr><td>${when(t[0])}</td><td>${R(t[1])}</td><td>${usd(eq[i])}</td></tr>`).reverse().join('')}</tbody></table></div></details>`
   : `<div class="note">${me ? 'На демо-счёте пока нет закрытых сделок.' : 'За этот период закрытых сделок нет.'}</div>`}`;
 }
@@ -175,13 +175,13 @@ function vPlans() {
 function sum(s, o, c) {          // сколько задействовать, чтобы стоп стоил ровно заданный риск
   if (o || c === 'late') return '';
   const z = M.size(c === 'market' ? { ...s, entry: s.test ? s.px : price } : s, S.set, balance());
-  return z.error ? `<p class="mut">${z.error}</p>` : `<p>Сумма сделки <b>${usd(z.notional, 0)}</b><br><small>На стопе −${num(z.r, 2)} R (${usd(z.loss)})</small></p>`;
+  return z.error ? `<p class="mut">${z.error}</p>` : `<p>Сумма сделки <b>${usd(z.notional, 0)}</b><br><small>На стопе −${num(z.r, 2)} R (${usd(z.loss)}), без комиссии</small></p>`;
 }
 function vProfile() {
   const s = S.set, rl = s.rmode === 'usd' ? s.riskUsd : balance() * s.risk / 100, perm = APK ? APK.perm() : self.Notification ? Notification.permission : 'none';
   return `<h1>Профиль</h1><h2>Риск на сделку</h2>${seg('rmode', s.rmode, [['pct', 'Процент депозита'], ['usd', 'Сумма в $']])}
   <div class="ctl">${s.rmode === 'usd' ? `<label>Риск, $<input type="number" id="s-riskUsd" data-set="riskUsd" min="1" value="${s.riskUsd}"></label>` : `<label>Риск, %<input type="number" id="s-risk" data-set="risk" min="0.1" max="10" step="0.1" value="${s.risk}"></label>`}</div>
-  <p class="mut">Если сработает стоп, потеря составит ${usd(rl)}, это ${num(rl / balance() * 100, 2)} R. 1 R равен 1% депозита. Для каждого сигнала приложение само считает сумму сделки по расстоянию до стопа, комиссии биржи уже внутри.</p>
+  <p class="mut">Если сработает стоп, потеря составит ${usd(rl)}, это ${num(rl / balance() * 100, 2)} R. 1 R равен 1% депозита. Для каждого сигнала приложение само считает сумму сделки по расстоянию до стопа. Комиссия биржи сюда не входит: у каждой биржи и у каждого счёта она своя.</p>
   <h2>Стратегия и выход</h2><div class="ctl"><label>Откуда брать сигналы<select id="s-strat" data-set="strat">${opts(M.STRATEGIES.map(x => [x.k, x.no + ' ' + x.name]), s.strat)}</select></label><label>Как фиксировать прибыль<select id="s-exit" data-set="exit">${opts([['v1', 'Две цели: 25% и 75%'], ['v2', 'Три цели: 25%, 25% и 50%']], s.exit)}</select></label></div>
   <h2>Автоматическая торговля</h2>${S.plan === 'auto' ? `<ul class="list"><li><label for="s-auto" style="font-size:16px;color:inherit">Открывать позиции без моего участия</label><input type="checkbox" id="s-auto" data-set="auto" ${s.auto ? 'checked' : ''}></li></ul><div class="ctl" style="margin-top:12px"><label>Сделок одновременно, не больше<input type="number" id="s-max" data-set="max" min="1" max="20" value="${s.max}"></label></div>` : '<div class="note">Доступна на автоматическом тарифе. <button data-act="go" data-v="plans">Посмотреть тарифы</button></div>'}
   <h2>Биржа</h2><div class="grid">${EX.map(([n, t]) => `<div class="box"><div class="row n"><div><h3>${n}</h3><small>${t}</small></div><button data-act="ex" data-v="${n}">${S.ex === n ? 'Выбрана' : 'Подключить'}</button></div></div>`).join('')}</div>
@@ -204,7 +204,7 @@ function shut() { if ($('#sheet').hidden) return; $('#sheet').hidden = true; if 
 function sigSheet(s) {
   const c = chance(s), o = ordered(s), use = c === 'market' ? { ...s, entry: price } : s, z = M.size(use, S.set, balance()), can = !o && c !== 'late';
   show(`<div class="row"><h2 style="margin:0" class="${s.dir === 'long' ? 'up' : 'dn'}">${DIR[s.dir]} ETH</h2><button data-act="shut">Закрыть</button></div><p class="mut">${c === 'market' ? 'Вход сразу по текущей цене.' : c === 'limit' ? 'Ордер сработает, когда цена дойдёт до входа.' : 'Цена ушла от входа, открывать поздно.'}</p>${wave(s)}${levels(use, tg(s))}
-  ${can ? `<h2>Расчёт позиции</h2><div class="scroll"><table><tbody>${[['Сумма сделки', usd(z.notional)], ['Количество', num(z.qty, 4) + ' ETH'], ['На стопе', '<span class="dn">−' + usd(z.loss) + ' (' + num(z.r, 2) + ' R)</span>'], ['На всех целях', '<span class="up">+' + usd(z.win) + ' (' + num(z.win / z.unit, 2) + ' R)</span>'], ['Комиссии внутри', usd(z.fees)]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</tbody></table></div>${z.error ? `<div class="note warn" style="margin-top:12px">${z.error} <button data-act="go" data-v="profile">Изменить риск</button></div>` : ''}
+  ${can ? `<h2>Расчёт позиции</h2><div class="scroll"><table><tbody>${[['Сумма сделки', usd(z.notional)], ['Количество', num(z.qty, 4) + ' ETH'], ['На стопе', '<span class="dn">−' + usd(z.loss) + ' (' + num(z.r, 2) + ' R)</span>'], ['На всех целях', '<span class="up">+' + usd(z.win) + ' (' + num(z.win / z.unit, 2) + ' R)</span>']].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</tbody></table></div><p class="mut"><small>Без комиссии биржи: у каждой биржи и у каждого счёта она своя.</small></p>${z.error ? `<div class="note warn" style="margin-top:12px">${z.error} <button data-act="go" data-v="profile">Изменить риск</button></div>` : ''}
   <button class="go wide" style="margin-top:16px" data-act="buy" data-v="${esc(s.key)}" ${z.error ? 'disabled' : ''}>Открыть позицию на демо-счёте</button>` : o ? '<p style="margin-top:16px">Этот сигнал уже есть в ваших сделках.</p>' : ''}`);
 }
 function testSignal() {
