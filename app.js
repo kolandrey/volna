@@ -117,7 +117,7 @@ function vSignals() {
     <p>${o ? 'Вы в этом сигнале' : c === 'limit' ? 'Ждём цену входа' : c === 'market' ? 'Цена рядом со входом' : 'Сделка идёт, вход прошёл'}</p>
     ${open ? levels(s, tg(s)) + `<button class="${o || c === 'late' ? '' : 'go'}" data-act="sigopen" data-v="${esc(s.key)}">${o || c === 'late' ? 'Посмотреть' : 'Открыть позицию'}</button>` : `<p class="mut">Вход, стоп и цели скрыты</p>`}</article>`; }).join('') || '<p>Сейчас сигналов нет. Когда появится новый, он будет здесь.</p>'}</div>
   ${open ? '<p style="margin-top:20px"><button data-act="test">Создать пробный сигнал</button></p>' : ''}`
-  : `<ul class="list">${hist.map(s => `<li><div><b>${DIR[s.dir]} от ${num(s.entry)}</b><small>${s.entered ? when(s.entered) + ' – ' : ''}${when(s.closed)}</small></div><b class="${cls(s[key])}">${R(s[key])}</b></li>`).join('')}</ul><p class="mut" style="margin-top:12px">1 R равен риску на сделку: сколько теряется, если сработает стоп. Комиссии здесь не вычтены.</p>`}`;
+  : `<ul class="list">${hist.map(s => `<li><div><b>${DIR[s.dir]} от ${num(s.entry)}</b><small>${s.entered ? when(s.entered) + ' – ' : ''}${when(s.closed)}</small></div><b class="${cls(s[key])}">${R(s[key])}</b></li>`).join('')}</ul><p class="mut" style="margin-top:12px">1 R равен риску на сделку: сколько теряется, если сработает стоп. Комиссии здесь не вычтены.</p>`}<p class="mut" style="margin-top:20px"><small>Демо-версия. Сигналы не являются советом покупать или продавать.</small></p>`;
 }
 function vTrades() {
   const act = active(), done = S.orders.filter(o => o.st === 'closed' || o.st === 'cancelled'), fl = act.reduce((a, o) => a + M.floating(o, pxOf(o)), 0), b = balance();
