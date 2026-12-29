@@ -1,5 +1,6 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131f,#edf0fa);--mut:light-dark(#596078,#9ba4bf);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf2,#29314c);--brand:#1240e0;--act:light-dark(#1240e0,#8aa3ff);--up:light-dark(#07795c,#35c79a);--dn:light-dark(#c4233a,#ff7486);--warn:light-dark(#fff3d6,#3a2d0c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#fff;--ink:#10131f;--mut:#596078;--zone:#eef2ff;--line:#d5dcf2;--brand:#1240e0;--act:#1240e0;--up:#07795c;--dn:#c4233a;--warn:#fff3d6}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0a0d18;--ink:#edf0fa;--mut:#9ba4bf;--zone:#141a2e;--line:#29314c;--brand:#1240e0;--act:#8aa3ff;--up:#35c79a;--dn:#ff7486;--warn:#3a2d0c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0a0d18;--ink:#edf0fa;--mut:#9ba4bf;--zone:#141a2e;--line:#29314c;--brand:#1240e0;--act:#8aa3ff;--up:#35c79a;--dn:#ff7486;--warn:#3a2d0c}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;padding-bottom:84px}
@@ -14,12 +15,12 @@ nav a{flex:1;display:grid;justify-items:center;gap:2px;padding:8px 2px;color:var
 main{padding-block:24px}h1{font-size:32px;line-height:1.1;margin:0 0 8px}h2{font-size:21px;margin:32px 0 12px;line-height:1.2}h3{font-size:17px;margin:0}
 p{margin:0 0 12px;max-width:68ch}.mut,small{color:var(--mut)}small{font-size:14px}.up{color:var(--up)}.dn{color:var(--dn)}
 button,.btn{font:600 16px Onest,system-ui,sans-serif;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-a.btn{display:inline-flex;align-items:center;text-decoration:none}button.go,a.btn.go{background:var(--brand);border-color:var(--brand);color:#fff}button.wide{width:100%}button:disabled{opacity:.5;cursor:default}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}button.go,a.btn.go{background:var(--brand);border-color:var(--brand);color:#fff}button.wide{width:100%}button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--act);outline-offset:2px}
 input,select{font:16px Onest,system-ui,sans-serif;min-height:44px;width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 input[type=checkbox]{appearance:none;width:52px;height:30px;min-height:30px;padding:0;border-radius:15px;background:var(--line);position:relative;flex:none;cursor:pointer}input[type=checkbox]::after{content:"";position:absolute;inset:4px auto 4px 4px;width:22px;border-radius:50%;background:#fff}input[type=checkbox]:checked{background:var(--brand)}input[type=checkbox]:checked::after{left:26px}
 input[type=range]{padding:0;accent-color:var(--brand)}label{display:block;font-size:14px;color:var(--mut)}label>input,label>select{margin-top:4px}
-.seg{display:flex;gap:4px;background:var(--zone);padding:4px;border-radius:10px;margin:0 0 16px;overflow-x:auto;max-width:100%;width:fit-content}.seg button{border:0;background:none;white-space:nowrap;padding:6px 14px;min-height:44px;font-size:15px;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--brand);color:#fff}
+.seg{display:flex;gap:4px;background:var(--zone);padding:4px;border-radius:10px;margin:0 0 16px;overflow-x:auto;max-width:100%;width:fit-content}.seg button{border:0;background:none;white-space:nowrap;flex:none;padding:6px 11px;min-height:44px;font-size:15px;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--brand);color:#fff}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
 .box{border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}.box>button{margin-top:auto}.box p{margin:0}.zone{background:var(--zone);border:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.row.n{flex-wrap:nowrap}
