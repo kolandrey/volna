@@ -12,7 +12,7 @@ const PLANS = [
   ['signals', 'Сигналы', 'Решаете и нажимаете сами', ['Всё из бесплатного', 'Действующие сигналы: вход, стоп, цели', 'Расчёт позиции под ваш счёт', 'Кнопка «Открыть позицию»', 'Уведомления']],
   ['auto', 'Автоматический', 'Приложение открывает и ведёт сделки', ['Всё из тарифа «Сигналы»', 'Позиции открываются сами', 'Стоп, цели и безубыток ведёт сервер', 'Ограничение числа сделок сразу']]
 ];
-const DEF = { plan: 'free', start: 10000, set: { strat: 'c3', mode: 'fixed', amount: 1000, pct: 10, lev: 5, exit: 'v1', auto: false, max: 5 }, orders: [], feed: [], unread: 0, tests: [], known: {}, ex: '', last: 0,
+const DEF = { plan: 'free', start: 10000, set: { strat: 'c3', rmode: 'pct', risk: 1, riskUsd: 100, exit: 'v1', auto: false, max: 5 }, orders: [], feed: [], unread: 0, tests: [], known: {}, ex: '', last: 0,
   notif: Object.fromEntries(Object.keys(NOTIF).map(k => [k, true])), a: { view: 'strat', filt: 0, per: 'all', from: '', to: '', dep: 1000, risk: 1, comp: true, fee: true, days: 30 }, sig: 'now' };
 let S = structuredClone(DEF);
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) S = { ...S, ...o, set: { ...DEF.set, ...o.set }, notif: { ...DEF.notif, ...o.notif }, a: { ...DEF.a, ...o.a } }; } catch {}
@@ -23,7 +23,6 @@ let D = null, price = 0, live = false, sheet = null, installer = null, ready = f
 /* ---------- счёт и сделки ---------- */
 const active = () => S.orders.filter(o => o.st === 'pending' || o.st === 'open');
 const balance = () => S.start + S.orders.reduce((a, o) => a + o.pnl, 0);
-const free = () => balance() - active().reduce((a, o) => a + o.margin * o.left, 0);
 const pxOf = o => o.test ? o.simPx : price;
 const signals = () => [...S.tests, ...(D.setups[S.set.strat] || []).filter(s => s.st !== 'done')];
 const ordered = s => S.orders.find(o => o.key === s.key && o.st !== 'cancelled');
@@ -35,7 +34,7 @@ function chance(s) {             // можно ли ещё войти
 }
 function place(s, auto) {
   const kind = chance(s), px = s.test ? s.px : price; if (kind === 'late') return 'Вход уже прошёл.';
-  const use = kind === 'market' ? { ...s, entry: px } : s, z = M.size(use, S.set, balance(), free()); if (z.error) return z.error;
+  const use = kind === 'market' ? { ...s, entry: px } : s, z = M.size(use, S.set, balance()); if (z.error) return z.error;
   const o = M.order(use, z, S.set, px, Date.now()); if (s.test) o.simPx = px;
   S.orders.unshift(o);
   if (kind === 'market') events(o, M.step(o, px, px, Date.now()));
@@ -117,42 +116,42 @@ function vSignals() {
   ${now ? `${open ? '' : '<div class="note">Сигналы есть, но цены входа видны на платном тарифе. <button class="go" data-act="go" data-v="plans">Выбрать тариф</button></div>'}
   <div class="grid">${list.map(s => { const c = chance(s), o = ordered(s); return `<article class="box"><div class="row"><span class="dir ${s.dir === 'long' ? 'up' : 'dn'}">${DIR[s.dir]} ETH</span><small>${s.test ? 'Пробный' : when(s.seen)}</small></div>
     <p>${o ? 'Вы в этом сигнале' : c === 'limit' ? 'Ждём цену входа' : c === 'market' ? 'Цена рядом со входом' : 'Сделка идёт, вход прошёл'}</p>
-    ${open ? levels(s, tg(s)) + `<button class="${o || c === 'late' ? '' : 'go'}" data-act="sigopen" data-v="${esc(s.key)}">${o || c === 'late' ? 'Посмотреть' : 'Открыть позицию'}</button>` : `<p class="mut">Вход, стоп и цели скрыты</p>`}</article>`; }).join('') || '<p>Сейчас сигналов нет. Когда появится новый, он будет здесь.</p>'}</div>
+    ${open ? levels(s, tg(s)) + sum(s, o, c) + `<button class="${o || c === 'late' ? '' : 'go'}" data-act="sigopen" data-v="${esc(s.key)}">${o || c === 'late' ? 'Посмотреть' : 'Открыть позицию'}</button>` : `<p class="mut">Вход, стоп и цели скрыты</p>`}</article>`; }).join('') || '<p>Сейчас сигналов нет. Когда появится новый, он будет здесь.</p>'}</div>
   ${open ? '<p style="margin-top:20px"><button data-act="test">Создать пробный сигнал</button></p>' : ''}`
-  : `<ul class="list">${hist.map(s => `<li><div><b>${DIR[s.dir]} от ${num(s.entry)}</b><small>${s.entered ? when(s.entered) + ' – ' : ''}${when(s.closed)}</small></div><b class="${cls(s[key])}">${R(s[key])}</b></li>`).join('')}</ul><p class="mut" style="margin-top:12px">1 R равен риску на сделку: сколько теряется, если сработает стоп. Комиссии здесь не вычтены.</p>`}<p class="mut" style="margin-top:20px"><small>Демо-версия. Сигналы не являются советом покупать или продавать.</small></p>`;
+  : `<ul class="list">${hist.map(s => `<li><div><b>${DIR[s.dir]} от ${num(s.entry)}</b><small>${s.entered ? when(s.entered) + ' – ' : ''}${when(s.closed)}</small></div><b class="${cls(s[key])}">${R(s[key])}</b></li>`).join('')}</ul><p class="mut" style="margin-top:12px">1 R равен 1% депозита: столько теряется на стопе при риске 1%. Комиссии здесь не вычтены.</p>`}<p class="mut" style="margin-top:20px"><small>Демо-версия. Сигналы не являются советом покупать или продавать.</small></p>`;
 }
 function vTrades() {
   const act = active(), done = S.orders.filter(o => o.st === 'closed' || o.st === 'cancelled'), fl = act.reduce((a, o) => a + M.floating(o, pxOf(o)), 0), b = balance();
   return `<h1>Сделки</h1><p class="mut">Демо-счёт. Настоящие деньги и биржи не участвуют.</p>
-  <dl class="kpi"><div><dt>Баланс</dt><dd>${usd(b)}</dd></div><div><dt>Открытая прибыль</dt><dd class="${cls(fl)}">${sg(fl, usd)}</dd></div><div><dt>Свободно</dt><dd>${usd(free())}</dd></div></dl>
+  <dl class="kpi"><div><dt>Баланс</dt><dd>${usd(b)}</dd></div><div><dt>Открытая прибыль</dt><dd class="${cls(fl)}">${sg(fl, usd)}</dd></div><div><dt>Под риском сейчас</dt><dd>${num(act.reduce((a, o) => a + M.atRisk(o), 0) / b * 100, 2)} R</dd></div></dl>
   ${act.length ? `<div class="grid">${act.map(o => { const px = pxOf(o), f = M.floating(o, px), lo = Math.min(o.stop, o.entry) * .99, hi = Math.max(o.stop, ...o.targets) * 1.005, a = o.dir === 'long' ? lo : Math.min(...o.targets) * .995, z = o.dir === 'long' ? hi : o.stop * 1.01;
-    return `<article class="box"><div class="row"><span class="dir ${o.dir === 'long' ? 'up' : 'dn'}">${DIR[o.dir]} ETH ${o.lev}x</span><small>${o.test ? 'Пробная' : ''} ${o.st === 'pending' ? 'ждёт входа' : o.atBe ? 'стоп в безубытке' : 'открыта'}</small></div>
-    ${o.st === 'open' ? `<div class="row"><b class="${cls(f + o.pnl)}" style="font-size:24px">${sg(f + o.pnl, usd)}</b><small>осталось ${num(o.left * 100, 0)}%</small></div>` : ''}
-    <small>${num(o.qty, 4)} ETH, залог ${usd(o.margin)}</small>${levels(o, o.targets)}
+    return `<article class="box"><div class="row"><span class="dir ${o.dir === 'long' ? 'up' : 'dn'}">${DIR[o.dir]} ETH</span><small>${o.test ? 'Пробная' : ''} ${o.st === 'pending' ? 'ждёт входа' : o.atBe ? 'стоп в безубытке' : 'открыта'}</small></div>
+    ${o.st === 'open' ? `<div class="row"><b class="${cls(f + o.pnl)}" style="font-size:24px">${sg(f + o.pnl, usd)}</b><small>${R(M.inR(o, f + o.pnl))}, осталось ${num(o.left * 100, 0)}%</small></div>` : ''}
+    <small>${num(o.qty, 4)} ETH, риск на сделку ${num(M.inR(o, M.risked(o)), 2)} R (${usd(M.risked(o))})</small>${levels(o, o.targets)}
     ${o.test ? `<label>Двигайте цену: <b id="sp-${esc(o.id)}">${num(px)}</b><input type="range" id="sl-${esc(o.id)}" data-slide="${esc(o.id)}" min="${a}" max="${z}" step="0.01" value="${px}"></label>` : ''}
     <button data-act="exit" data-v="${esc(o.id)}">${o.st === 'pending' ? 'Снять ордер' : 'Закрыть позицию'}</button></article>`; }).join('')}</div>`
     : `<div class="note">Открытых сделок нет. <button data-act="go" data-v="signals">Перейти к сигналам</button></div>`}
-  ${done.length ? `<h2>Завершённые</h2><ul class="list">${done.map(o => `<li><div><b>${DIR[o.dir]} от ${num(o.entry)}</b><small>${when(o.closedAt)}, ${({ stop: 'стоп-лосс', be: 'безубыток', target: 'все цели', hand: 'закрыта вручную' })[o.why] || 'ордер снят'}</small></div><b class="${cls(o.pnl)}">${o.st === 'cancelled' ? 'без входа' : sg(o.pnl, usd)}</b></li>`).join('')}</ul>` : ''}`;
+  ${done.length ? `<h2>Завершённые</h2><ul class="list">${done.map(o => `<li><div><b>${DIR[o.dir]} от ${num(o.entry)}</b><small>${when(o.closedAt)}, ${({ stop: 'стоп-лосс', be: 'безубыток', target: 'все цели', hand: 'закрыта вручную' })[o.why] || 'ордер снят'}</small></div><b class="${cls(o.pnl)}">${o.st === 'cancelled' ? 'без входа' : sg(o.pnl, usd) + ' · ' + R(M.inR(o, o.pnl))}</b></li>`).join('')}</ul>` : ''}`;
 }
-function rows() {                // сделки для аналитики: [время, R, $]
-  const a = S.a; let l = a.view === 'me' ? S.orders.filter(o => o.st === 'closed').map(o => [o.closedAt, o.pnl / (o.qty * Math.abs(o.entry - o.stop)), o.pnl])
-    : M.withFees(D.trades[S.set.strat] || [], D.setups[S.set.strat] || []).filter(t => (t[3] & a.filt) === a.filt).map(t => [t[0], (S.set.exit === 'v1' ? t[1] : t[2]) - (a.fee ? t[4] || 0 : 0)]);
+function rows() {                // сделки для аналитики: [время, R, $]; 1 R = 1% депозита, поэтому риск уже внутри R
+  const a = S.a; let l = a.view === 'me' ? S.orders.filter(o => o.st === 'closed').map(o => [o.closedAt, M.inR(o, o.pnl), o.pnl])
+    : M.withFees(D.trades[S.set.strat] || [], D.setups[S.set.strat] || []).filter(t => (t[3] & a.filt) === a.filt).map(t => [t[0], ((S.set.exit === 'v1' ? t[1] : t[2]) - (a.fee ? t[4] || 0 : 0)) * a.risk]);
   let from = 0, to = Infinity; if (a.per === '30' || a.per === '7') from = Date.now() - a.per * 864e5;
   if (a.per === 'own') { if (a.from) from = new Date(a.from + 'T00:00').getTime(); if (a.to) to = new Date(a.to + 'T23:59:59').getTime(); }
   return l.filter(t => t[0] >= from && t[0] <= to).sort((x, y) => x[0] - y[0]);
 }
 let chartData = null;
 function vStats() {
-  const a = S.a, me = a.view === 'me', l = rows(), rs = l.map(t => t[1]), s = M.stats(rs, !me && a.fee ? 0.35 : 0.001), dep = me ? S.start : a.dep;
-  const eq = me ? l.reduce((o, t) => (o.push((o.at(-1) ?? S.start) + t[2]), o), []) : M.equity(rs, a.dep, a.risk, a.comp), end = eq.at(-1) ?? dep;
-  const span = l.length ? Math.max(1, (l.at(-1)[0] - l[0][0]) / 864e5) : 1, fdep = me ? balance() : a.dep, fc = M.forecast(rs, l.length / span, a.days, fdep, a.risk, a.comp), last = fc && fc.points.at(-1);
+  const a = S.a, me = a.view === 'me', l = rows(), rs = l.map(t => t[1]), s = M.stats(rs, !me && a.fee ? 0.35 * a.risk : 0.001), dep = me ? S.start : a.dep;
+  const eq = me ? l.reduce((o, t) => (o.push((o.at(-1) ?? S.start) + t[2]), o), []) : M.equity(rs, a.dep, 1, a.comp), end = eq.at(-1) ?? dep;
+  const span = l.length ? Math.max(1, (l.at(-1)[0] - l[0][0]) / 864e5) : 1, fdep = me ? balance() : a.dep, fc = M.forecast(rs, l.length / span, a.days, fdep, 1, a.comp), last = fc && fc.points.at(-1);
   const days = {}; l.forEach(t => { const k = day(t[0]); days[k] = (days[k] || 0) + t[1]; });
   chartData = { eq: l.length ? [{ x: l[0][0] - 36e5, y: dep, t: 'Старт' }, ...l.map((t, i) => ({ x: t[0], y: eq[i], t: when(t[0]) + ', ' + R(t[1]) }))] : [], days: Object.entries(days), fc };
   return `<h1>Аналитика</h1>${seg('view', a.view, [['strat', 'Стратегия'], ['me', 'Мой демо-счёт']])}
   ${seg('per', a.per, [['all', 'Всё время'], ['30', 'Месяц'], ['7', 'Неделя'], ['own', 'Свои даты']])}
   <div class="ctl">${a.per === 'own' ? `<label>С<input type="date" id="a-from" data-a="from" value="${esc(a.from)}"></label><label>По<input type="date" id="a-to" data-a="to" value="${esc(a.to)}"></label>` : ''}
   ${me ? '' : `<label>Стратегия<select id="a-strat" data-set="strat">${opts(M.STRATEGIES.map(x => [x.k, x.no + ' ' + x.name]), S.set.strat)}</select></label><label>Фильтр<select id="a-filt" data-a="filt">${opts([[0, 'Все сделки'], [1, 'С фильтром RSI'], [2, 'С дивергенцией'], [3, 'RSI и дивергенция']], a.filt)}</select></label>
-  <label>Депозит, $<input type="number" id="a-dep" data-a="dep" min="1" value="${a.dep}"></label>`}<label>Риск на сделку, %<input type="number" id="a-risk" data-a="risk" min="0.1" max="20" step="0.1" value="${a.risk}"></label></div>
+  <label>Депозит, $<input type="number" id="a-dep" data-a="dep" min="1" value="${a.dep}"></label><label>Риск на сделку, %<input type="number" id="a-risk" data-a="risk" min="0.1" max="10" step="0.1" value="${a.risk}"></label>`}</div>
   <div class="row n tick"><input type="checkbox" id="a-comp" data-a="comp" ${a.comp ? 'checked' : ''}><label for="a-comp">Сложный процент: риск растёт вместе с депозитом</label></div>
   ${me ? '' : `<div class="row n tick"><input type="checkbox" id="a-fee" data-a="fee" ${a.fee ? 'checked' : ''}><label for="a-fee">Вычесть комиссии биржи, 0,05% за вход и за выход</label></div>`}
   ${l.length ? `<dl class="kpi"><div><dt>Прибыль</dt><dd class="${cls(end - dep)}">${sg(end - dep, usd)}</dd></div><div><dt>Винрейт</dt><dd>${num(s.rate * 100, 0)}%</dd></div><div><dt>Сделок</dt><dd>${s.n}</dd></div><div><dt>Итог</dt><dd class="${cls(s.sum)}">${R(s.sum)}</dd></div></dl>
@@ -173,12 +172,16 @@ function vPlans() {
   <h2>Скидка 20% за торговлю</h2><div class="box"><p>Откройте счёт на бирже по нашей ссылке и наторгуйте нужный объём за месяц. Следующий месяц подписки будет дешевле на 20%.</p><div class="bar"><i style="width:${k * 100}%"></i></div><div class="row"><span>${usd(v, 0)} из ${usd(need, 0)}</span><b>${k < 1 ? 'Осталось ' + usd(need - v, 0) : 'Скидка получена'}</b></div><small>Сейчас считается объём демо-счёта. Порог предварительный.</small></div>
   <h2>Пригласить друга</h2><div class="box"><p>Друг получает 10% скидки на первый платёж, вы получаете 20% от его платежей в течение года.</p><div class="row"><b style="font-size:24px">VOLNA-DEMO</b><button data-act="copy" data-v="VOLNA-DEMO">Скопировать код</button></div><dl class="lv"><div><dt>Приглашено</dt><dd>0</dd></div><div><dt>Оплатили</dt><dd>0</dd></div><div><dt>Начислено</dt><dd>$0</dd></div></dl><small>Код пока для примера, проценты предварительные.</small></div>`;
 }
+function sum(s, o, c) {          // сколько задействовать, чтобы стоп стоил ровно заданный риск
+  if (o || c === 'late') return '';
+  const z = M.size(c === 'market' ? { ...s, entry: s.test ? s.px : price } : s, S.set, balance());
+  return z.error ? `<p class="mut">${z.error}</p>` : `<p>Сумма сделки <b>${usd(z.notional, 0)}</b><br><small>На стопе −${num(z.r, 2)} R (${usd(z.loss)})</small></p>`;
+}
 function vProfile() {
-  const s = S.set, perm = APK ? APK.perm() : self.Notification ? Notification.permission : 'none';
-  return `<h1>Профиль</h1><h2>Размер входа</h2>${seg('mode', s.mode, [['fixed', 'Фиксированная сумма'], ['pct', 'Процент от депозита']])}
-  <div class="ctl">${s.mode === 'fixed' ? `<label>Сумма входа, $<input type="number" id="s-amount" data-set="amount" min="1" value="${s.amount}"></label>` : `<label>Процент от депозита<input type="number" id="s-pct" data-set="pct" min="0.1" max="100" step="0.1" value="${s.pct}"></label>`}
-  <label>Плечо<select id="s-lev" data-set="lev">${opts([1, 2, 3, 5, 10, 15, 20].map(x => [x, x + 'x']), s.lev)}</select></label></div>
-  <p class="mut">Сумма считается залогом: ${usd(s.mode === 'fixed' ? s.amount : balance() * s.pct / 100, 0)} с плечом ${s.lev}x дают позицию на ${usd((s.mode === 'fixed' ? s.amount : balance() * s.pct / 100) * s.lev, 0)}.</p>
+  const s = S.set, rl = s.rmode === 'usd' ? s.riskUsd : balance() * s.risk / 100, perm = APK ? APK.perm() : self.Notification ? Notification.permission : 'none';
+  return `<h1>Профиль</h1><h2>Риск на сделку</h2>${seg('rmode', s.rmode, [['pct', 'Процент депозита'], ['usd', 'Сумма в $']])}
+  <div class="ctl">${s.rmode === 'usd' ? `<label>Риск, $<input type="number" id="s-riskUsd" data-set="riskUsd" min="1" value="${s.riskUsd}"></label>` : `<label>Риск, %<input type="number" id="s-risk" data-set="risk" min="0.1" max="10" step="0.1" value="${s.risk}"></label>`}</div>
+  <p class="mut">Если сработает стоп, потеря составит ${usd(rl)}, это ${num(rl / balance() * 100, 2)} R. 1 R равен 1% депозита. Для каждого сигнала приложение само считает сумму сделки по расстоянию до стопа, комиссии биржи уже внутри.</p>
   <h2>Стратегия и выход</h2><div class="ctl"><label>Откуда брать сигналы<select id="s-strat" data-set="strat">${opts(M.STRATEGIES.map(x => [x.k, x.no + ' ' + x.name]), s.strat)}</select></label><label>Как фиксировать прибыль<select id="s-exit" data-set="exit">${opts([['v1', 'Две цели: 25% и 75%'], ['v2', 'Три цели: 25%, 25% и 50%']], s.exit)}</select></label></div>
   <h2>Автоматическая торговля</h2>${S.plan === 'auto' ? `<ul class="list"><li><label for="s-auto" style="font-size:16px;color:inherit">Открывать позиции без моего участия</label><input type="checkbox" id="s-auto" data-set="auto" ${s.auto ? 'checked' : ''}></li></ul><div class="ctl" style="margin-top:12px"><label>Сделок одновременно, не больше<input type="number" id="s-max" data-set="max" min="1" max="20" value="${s.max}"></label></div>` : '<div class="note">Доступна на автоматическом тарифе. <button data-act="go" data-v="plans">Посмотреть тарифы</button></div>'}
   <h2>Биржа</h2><div class="grid">${EX.map(([n, t]) => `<div class="box"><div class="row n"><div><h3>${n}</h3><small>${t}</small></div><button data-act="ex" data-v="${n}">${S.ex === n ? 'Выбрана' : 'Подключить'}</button></div></div>`).join('')}</div>
@@ -199,9 +202,9 @@ function wave(s) {               // схема сигнала: пятёрка в
 function show(html) { sheet = document.activeElement; $('#card').innerHTML = html; $('#sheet').hidden = false; $('#card').focus(); }
 function shut() { if ($('#sheet').hidden) return; $('#sheet').hidden = true; if (sheet && sheet.isConnected) sheet.focus(); }
 function sigSheet(s) {
-  const c = chance(s), o = ordered(s), use = c === 'market' ? { ...s, entry: price } : s, z = M.size(use, S.set, balance(), free()), can = !o && c !== 'late';
+  const c = chance(s), o = ordered(s), use = c === 'market' ? { ...s, entry: price } : s, z = M.size(use, S.set, balance()), can = !o && c !== 'late';
   show(`<div class="row"><h2 style="margin:0" class="${s.dir === 'long' ? 'up' : 'dn'}">${DIR[s.dir]} ETH</h2><button data-act="shut">Закрыть</button></div><p class="mut">${c === 'market' ? 'Вход сразу по текущей цене.' : c === 'limit' ? 'Ордер сработает, когда цена дойдёт до входа.' : 'Цена ушла от входа, открывать поздно.'}</p>${wave(s)}${levels(use, tg(s))}
-  ${can ? `<h2>Расчёт позиции</h2><div class="scroll"><table><tbody>${[['Количество', num(z.qty, 4) + ' ETH'], ['Залог', usd(z.margin)], ['Размер с плечом ' + S.set.lev + 'x', usd(z.notional)], ['Если сработает стоп', '<span class="dn">−' + usd(z.loss) + '</span>'], ['Если возьмём все цели', '<span class="up">+' + usd(z.win) + '</span>'], ['Комиссии, примерно', usd(z.fees)]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</tbody></table></div>${z.error ? `<div class="note warn" style="margin-top:12px">${z.error} <button data-act="go" data-v="profile">Изменить размер входа</button></div>` : ''}
+  ${can ? `<h2>Расчёт позиции</h2><div class="scroll"><table><tbody>${[['Сумма сделки', usd(z.notional)], ['Количество', num(z.qty, 4) + ' ETH'], ['На стопе', '<span class="dn">−' + usd(z.loss) + ' (' + num(z.r, 2) + ' R)</span>'], ['На всех целях', '<span class="up">+' + usd(z.win) + ' (' + num(z.win / z.unit, 2) + ' R)</span>'], ['Комиссии внутри', usd(z.fees)]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</tbody></table></div>${z.error ? `<div class="note warn" style="margin-top:12px">${z.error} <button data-act="go" data-v="profile">Изменить риск</button></div>` : ''}
   <button class="go wide" style="margin-top:16px" data-act="buy" data-v="${esc(s.key)}" ${z.error ? 'disabled' : ''}>Открыть позицию на демо-счёте</button>` : o ? '<p style="margin-top:16px">Этот сигнал уже есть в ваших сделках.</p>' : ''}`);
 }
 function testSignal() {
@@ -244,7 +247,7 @@ function paint(soft) {
   const again = id && id !== 'main' && document.getElementById(id) || act && [...document.querySelectorAll('#main [data-act]')].find(e => e.dataset.act === act && e.dataset.v === v); if (again) again.focus({ preventScroll: true });
 }
 const ACT = {
-  shut, go: v => { shut(); location.hash = v; }, sig: v => { S.sig = v; }, view: v => { S.a.view = v; }, per: v => { S.a.per = v; }, days: v => { S.a.days = +v; }, mode: v => { S.set.mode = v; },
+  shut, go: v => { shut(); location.hash = v; }, sig: v => { S.sig = v; }, view: v => { S.a.view = v; }, per: v => { S.a.per = v; }, days: v => { S.a.days = +v; }, rmode: v => { S.set.rmode = v; },
   sigopen: v => { const s = signals().find(x => x.key === v); if (s) sigSheet(s); },
   buy: v => { const s = signals().find(x => x.key === v), e = s ? place(s) : 'Сигнал уже не действует.'; if (e) return toast(e); shut(); location.hash = 'trades'; },
   test: () => { const s = testSignal(); S.tests = [s]; note('signal', `Пробный сигнал: лонг ETH от ${num(s.entry)}`); auto(); },
@@ -263,7 +266,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset; if (!ready) return;
   const val = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.min(+t.max || 1e9, Math.max(+t.min || 0, +t.value || 0)) : t.value;
-  if (d.notif) S.notif[d.notif] = val; else if (d.a) S.a[d.a] = d.a === 'filt' ? +val : val; else if (d.set) { S.set[d.set] = d.set === 'lev' ? +val : val; if (d.set === 'strat') fresh(); if (d.set === 'auto') auto(); } else if (!d.slide) return;
+  if (d.notif) S.notif[d.notif] = val; else if (d.a) S.a[d.a] = d.a === 'filt' ? +val : val; else if (d.set) { S.set[d.set] = val; if (d.set === 'strat') fresh(); if (d.set === 'auto') auto(); } else if (!d.slide) return;
   save(); paint();
 });
 document.addEventListener('input', e => { const id = e.target.dataset.slide; if (!id) return; const o = S.orders.find(x => x.id === id), was = o.st + o.left + o.atBe; slide(o, +e.target.value); const l = document.getElementById('sp-' + id); if (l) l.textContent = num(o.simPx); if (was !== o.st + o.left + o.atBe) paint(); });

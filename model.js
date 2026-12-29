@@ -51,21 +51,22 @@
   }
 
   const sign = p => p.dir === 'long' ? 1 : -1;
-  function size(sig, set, balance, free) {
-    const margin = set.mode === 'fixed' ? set.amount : balance * set.pct / 100;
-    const notional = margin * set.lev, qty = notional / sig.entry, risk = Math.abs(sig.entry - sig.stop) / sig.entry;
-    const shares = SHARES[set.exit], d = sign(sig);
-    const win = shares.reduce((a, s, i) => a + s * (sig.targets[i] - sig.entry) * d * qty, 0);
+  // Размер от риска: на стопе теряем заданную долю депозита. 1 R = 1% депозита, риск 1,5% = 1,5 R. Комиссии входят в этот убыток. Плеча в расчёте нет.
+  const perCoin = p => Math.abs(p.entry - p.stop) + FEE * (p.entry + p.stop); // убыток на стопе с одной монеты, с комиссиями
+  function size(sig, set, balance) {
+    const unit = balance / 100, loss = set.rmode === 'usd' ? +set.riskUsd : unit * set.risk, gap = Math.abs(sig.entry - sig.stop);
+    const qty = loss / perCoin(sig), notional = qty * sig.entry, d = sign(sig);
+    const win = SHARES[set.exit].reduce((a, s, i) => a + s * qty * ((sig.targets[i] - sig.entry) * d - FEE * (sig.targets[i] + sig.entry)), 0);
     let error = '';
-    if (!(margin > 0)) error = 'Укажите сумму входа.';
-    else if (margin > free) error = 'Не хватает свободных средств на счёте.';
-    else if (1 / set.lev <= risk + 0.005) error = 'При таком плече позицию закроет биржа раньше стоп-лосса. Уменьшите плечо.';
-    return { margin, notional, qty, risk, loss: notional * risk, win, fees: notional * FEE * 2, error };
+    if (!(balance > 0)) error = 'На счёте нет денег.';
+    else if (!(loss > 0)) error = 'Укажите риск на сделку.';
+    else if (gap / sig.entry < MIN_RISK) error = 'Стоп слишком близко ко входу, такие сделки не берём.';
+    return { qty, notional, loss, unit, r: loss / unit, win, fees: notional * FEE * 2, error };
   }
   function order(sig, sz, set, price, now) {
     return {
       id: sig.key + '-' + now, key: sig.key, dir: sig.dir, entry: sig.entry, stop: sig.stop, stopNow: sig.stop, be: sig.be,
-      targets: sig.targets.slice(0, SHARES[set.exit].length), exit: set.exit, qty: sz.qty, margin: sz.margin, lev: set.lev,
+      targets: sig.targets.slice(0, SHARES[set.exit].length), exit: set.exit, qty: sz.qty, unit: sz.unit,
       st: 'pending', above: sig.entry > price, left: 1, next: 0, atBe: false, pnl: 0, volume: 0, created: now, test: !!sig.test
     };
   }
@@ -95,6 +96,9 @@
     if (!p.atBe && (fav - p.be) * d >= 0) { p.atBe = true; p.stopNow = p.entry; ev.push('tobe'); }
     return ev;
   }
+  const risked = p => p.qty * perCoin(p);                    // сколько $ теряем на первом стопе
+  const atRisk = p => p.atBe ? 0 : risked(p) * p.left;       // сколько под риском сейчас
+  const inR = (p, usd) => usd / (p.unit || 100);
   const floating = (p, px) => p.st === 'open' ? p.qty * p.left * (px - p.entry) * sign(p) : 0;
 
   function stats(rs, flat = 0.001) {   // flat: убыток меньше этого считаем безубытком (в нём только комиссия)
@@ -123,5 +127,5 @@
     }
     return { n, days, points: cols.map((a, i) => { a.sort((x, y) => x - y); const q = f => a[Math.floor(f * (a.length - 1))]; return { day: days * i / marks, lo: q(.1), mid: q(.5), hi: q(.9) }; }), lossShare: cols[marks].filter(x => x < dep).length / runs };
   }
-  return { STRATEGIES, SHARES, FEE, compact, ratingTrades, withFees, size, order, step, close, floating, stats, equity, forecast, sign };
+  return { STRATEGIES, SHARES, FEE, compact, ratingTrades, withFees, size, order, step, close, floating, risked, atRisk, inR, stats, equity, forecast, sign };
 });
