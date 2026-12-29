@@ -142,7 +142,7 @@ function rows() {                // сделки для аналитики: [в�
 }
 let chartData = null;
 function vStats() {
-  const a = S.a, me = a.view === 'me', l = rows(), rs = l.map(t => t[1]), s = M.stats(rs, !me && a.fees ? 0.35 * a.risk : 0.001), dep = me ? S.start : a.dep;
+  const a = S.a, me = a.view === 'me', l = rows(), rs = l.map(t => t[1]), s = M.stats(rs, !me && a.fees ? 0.07 * a.risk : 0.001), dep = me ? S.start : a.dep;
   const eq = me ? l.reduce((o, t) => (o.push((o.at(-1) ?? S.start) + t[2]), o), []) : M.equity(rs, a.dep, 1, a.comp), end = eq.at(-1) ?? dep;
   const span = l.length ? Math.max(1, (l.at(-1)[0] - l[0][0]) / 864e5) : 1, fdep = me ? balance() : a.dep, fc = M.forecast(rs, l.length / span, a.days, fdep, 1, a.comp), last = fc && fc.points.at(-1);
   const days = {}; l.forEach(t => { const k = day(t[0]); days[k] = (days[k] || 0) + t[1]; });
@@ -153,7 +153,7 @@ function vStats() {
   ${me ? '' : `<label>Стратегия<select id="a-strat" data-set="strat">${opts(M.STRATEGIES.map(x => [x.k, x.no + ' ' + x.name]), S.set.strat)}</select></label><label>Фильтр<select id="a-filt" data-a="filt">${opts([[0, 'Все сделки'], [1, 'С фильтром RSI'], [2, 'С дивергенцией'], [3, 'RSI и дивергенция']], a.filt)}</select></label>
   <label>Депозит, $<input type="number" id="a-dep" data-a="dep" min="1" value="${a.dep}"></label><label>Риск на сделку, %<input type="number" id="a-risk" data-a="risk" min="0.1" max="10" step="0.1" value="${a.risk}"></label>`}</div>
   <div class="row n tick"><input type="checkbox" id="a-comp" data-a="comp" ${a.comp ? 'checked' : ''}><label for="a-comp">Сложный процент: риск растёт вместе с депозитом</label></div>
-  ${me ? '' : `<div class="row n tick"><input type="checkbox" id="a-fee" data-a="fees" ${a.fees ? 'checked' : ''}><label for="a-fee">Вычесть примерную комиссию: 0,05% за вход и за выход</label></div>`}
+  ${me ? '' : `<div class="row n tick"><input type="checkbox" id="a-fee" data-a="fees" ${a.fees ? 'checked' : ''}><label for="a-fee">Вычесть примерную комиссию: 0,01% за вход и за выход</label></div>`}
   ${l.length ? `<dl class="kpi"><div><dt>Прибыль</dt><dd class="${cls(end - dep)}">${sg(end - dep, usd)}</dd></div><div><dt>Винрейт</dt><dd>${num(s.rate * 100, 0)}%</dd></div><div><dt>Сделок</dt><dd>${s.n}</dd></div><div><dt>Итог</dt><dd class="${cls(s.sum)}">${R(s.sum)}</dd></div></dl>
   <h2>Рост депозита</h2><div class="ch" id="c-eq"></div><h2>Результат по дням</h2><div class="ch" id="c-day"></div>
   <h2>Качество сделок</h2><div class="scroll"><table><tbody>${[['В плюс', s.win], ['В безубыток', s.zero], ['В минус', s.loss], ['Средний результат сделки', R(s.avg)], ['Прибыль на 1 R убытка', s.pf ? num(s.pf) : 'нет убытков'], ['Самая глубокая просадка', '−' + num(s.dd, 1) + ' R'], ['Стопов подряд, не больше', s.streak]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</tbody></table></div>

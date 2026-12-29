@@ -3,7 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = make(); else root.Model = make();
 })(typeof self !== 'undefined' ? self : this, function () {
   const MIN_RISK = 0.003;      // сделки со стопом ближе 0,3 % не берём (правило владельца)
-  const FEE = 0.0005;          // комиссия биржи за сторону, условная; только для галочки в аналитике
+  const FEE = 0.0001;          // комиссия биржи за сторону, условная; только для галочки в аналитике
   const SHARES = { v1: [0.25, 0.75], v2: [0.25, 0.25, 0.5] };
   const STRATEGIES = [
     ['c1', '№ 1', 'Слом волны C'], // № 2 нет: в её файле лежат и отсеянные сетапы, отличить их пока нельзя
