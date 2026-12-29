@@ -17,6 +17,7 @@ const DEF = { plan: 'free', start: 10000, set: { strat: 'c3', mode: 'fixed', amo
 let S = structuredClone(DEF);
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) S = { ...S, ...o, set: { ...DEF.set, ...o.set }, notif: { ...DEF.notif, ...o.notif }, a: { ...DEF.a, ...o.a } }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const APK = self.VolnaApp || null; // мост оболочки Android, в браузере его нет
 let D = null, price = 0, live = false, sheet = null, installer = null, ready = false;
 
 /* ---------- счёт и сделки ---------- */
@@ -68,6 +69,7 @@ function slide(o, to) {          // пробная сделка: цена идё
 function note(type, text) {
   S.feed.unshift({ t: Date.now(), type, text }); S.feed.length = Math.min(S.feed.length, 60); S.unread++; $('#dot').hidden = false;
   if (!S.notif[type]) return; toast(text);
+  if (APK) { APK.show(text); return; }
   try { if (self.Notification && Notification.permission === 'granted') navigator.serviceWorker.ready.then(r => r.showNotification('Волна', { body: text, icon: 'icon-192.png' })).catch(() => {}); } catch {}
 }
 let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3500); }
@@ -172,7 +174,7 @@ function vPlans() {
   <h2>Пригласить друга</h2><div class="box"><p>Друг получает 10% скидки на первый платёж, вы получаете 20% от его платежей в течение года.</p><div class="row"><b style="font-size:24px">VOLNA-DEMO</b><button data-act="copy" data-v="VOLNA-DEMO">Скопировать код</button></div><dl class="lv"><div><dt>Приглашено</dt><dd>0</dd></div><div><dt>Оплатили</dt><dd>0</dd></div><div><dt>Начислено</dt><dd>$0</dd></div></dl><small>Код пока для примера, проценты предварительные.</small></div>`;
 }
 function vProfile() {
-  const s = S.set, perm = self.Notification ? Notification.permission : 'none';
+  const s = S.set, perm = APK ? APK.perm() : self.Notification ? Notification.permission : 'none';
   return `<h1>Профиль</h1><h2>Размер входа</h2>${seg('mode', s.mode, [['fixed', 'Фиксированная сумма'], ['pct', 'Процент от депозита']])}
   <div class="ctl">${s.mode === 'fixed' ? `<label>Сумма входа, $<input type="number" id="s-amount" data-set="amount" min="1" value="${s.amount}"></label>` : `<label>Процент от депозита<input type="number" id="s-pct" data-set="pct" min="0.1" max="100" step="0.1" value="${s.pct}"></label>`}
   <label>Плечо<select id="s-lev" data-set="lev">${opts([1, 2, 3, 5, 10, 15, 20].map(x => [x, x + 'x']), s.lev)}</select></label></div>
@@ -182,7 +184,7 @@ function vProfile() {
   <h2>Биржа</h2><div class="grid">${EX.map(([n, t]) => `<div class="box"><div class="row n"><div><h3>${n}</h3><small>${t}</small></div><button data-act="ex" data-v="${n}">${S.ex === n ? 'Выбрана' : 'Подключить'}</button></div></div>`).join('')}</div>
   <h2>Уведомления</h2><p class="mut">${perm === 'granted' ? 'Разрешены на этом устройстве.' : perm === 'denied' ? 'Запрещены в настройках браузера.' : 'Пока показываются только внутри приложения.'} Когда приложение полностью закрыто, они не приходят: для этого нужен сервер.</p>${perm === 'default' ? '<button data-act="perm">Разрешить уведомления</button>' : ''}
   <ul class="list">${Object.entries(NOTIF).map(([k, n]) => `<li><label for="n-${k}" style="font-size:16px;color:inherit">${n}</label><input type="checkbox" id="n-${k}" data-notif="${k}" ${S.notif[k] ? 'checked' : ''}></li>`).join('')}</ul>
-  <h2>Установить на телефон</h2><p>Android: откройте меню Chrome и нажмите «Установить приложение». iPhone: в Safari нажмите «Поделиться», затем «На экран Домой».</p>${installer ? '<button class="go" data-act="install">Установить</button>' : ''}
+  ${APK ? '' : `<h2>Установить на телефон</h2><p>Android: скачайте файл, откройте его и разрешите установку из браузера, если телефон спросит.</p><a class="btn go" href="volna.apk" download>Скачать для Android</a><p>iPhone: в Safari нажмите «Поделиться», затем «На экран Домой».</p>${installer ? '<button data-act="install">Установить из браузера</button>' : ''}`}
   <h2>Демо-счёт</h2><p class="mut">Начальный баланс $10 000. Сброс удалит все сделки и уведомления, настройки останутся.</p><button data-act="reset">Начать демо-счёт заново</button>`;
 }
 
@@ -248,8 +250,8 @@ const ACT = {
   test: () => { const s = testSignal(); S.tests = [s]; note('signal', `Пробный сигнал: лонг ETH от ${num(s.entry)}`); auto(); },
   exit: v => { const o = S.orders.find(x => x.id === v); if (!o) return; if (o.st === 'pending') { o.st = 'cancelled'; o.closedAt = Date.now(); note('cancel', `${DIR[o.dir]} ETH: ордер снят вручную`); } else { M.close(o, pxOf(o), Date.now(), 'hand'); events(o, ['done']); } },
   plan: v => { S.plan = v; if (v !== 'auto') S.set.auto = false; note('app', `Включён тариф «${PLANS.find(p => p[0] === v)[1]}»`); },
-  copy: v => { navigator.clipboard.writeText(v).then(() => toast('Код скопирован'), () => toast('Скопировать не вышло, код: ' + v)); },
-  perm: () => { Notification.requestPermission().then(() => paint(), () => {}); }, install: () => { installer.prompt(); installer = null; },
+  copy: v => { if (APK) { APK.copy(v); return toast('Код скопирован'); } navigator.clipboard.writeText(v).then(() => toast('Код скопирован'), () => toast('Скопировать не вышло, код: ' + v)); },
+  perm: () => { if (APK) return APK.ask(); Notification.requestPermission().then(() => paint(), () => {}); }, install: () => { installer.prompt(); installer = null; },
   ex: v => { const dex = EX.find(e => e[0] === v)[1].startsWith('Де'); show(`<div class="row"><h2 style="margin:0">${esc(v)}</h2><button data-act="shut">Закрыть</button></div><p>Настоящее подключение ещё не сделано. Задуман такой путь:</p><ol>${(dex ? ['Нажать «Подключить кошелёк»', 'Подписать в кошельке разрешение только на торговлю', 'Проверить счёт и включить сигналы'] : ['Войти через биржу, если она это поддерживает', 'Если нет, создать на бирже API-ключ с правом торговли и без права вывода', 'Проверить счёт и включить сигналы']).map(x => `<li>${x}</li>`).join('')}</ol><div class="note warn">Не вводите и никому не присылайте ключи от биржи. Поля для них появятся только вместе с защищённым сервером.</div><button class="go wide" data-act="exset" data-v="${esc(v)}">Выбрать ${esc(v)} для демо-счёта</button>`); },
   exset: v => { S.ex = v; shut(); toast(v + ' выбрана для демо-счёта'); },
   reset: () => show('<h2 style="margin-top:0">Начать заново?</h2><p>Все демо-сделки и уведомления удалятся, баланс снова станет $10 000.</p><div class="row"><button data-act="shut">Оставить</button><button class="go" data-act="wipe">Удалить и начать</button></div>'),
@@ -266,6 +268,8 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { const id = e.target.dataset.slide; if (!id) return; const o = S.orders.find(x => x.id === id), was = o.st + o.left + o.atBe; slide(o, +e.target.value); const l = document.getElementById('sp-' + id); if (l) l.textContent = num(o.simPx); if (was !== o.st + o.left + o.atBe) paint(); });
 addEventListener('hashchange', () => { paint(); scrollTo(0, 0); });
+self.volnaPerm = () => paint();
+document.addEventListener('visibilitychange', () => { if (APK && ready && !document.hidden && location.hash === '#profile') paint(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; paint(true); });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(charts, 150); });
 if ('serviceWorker' in navigator) try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
