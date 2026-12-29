@@ -37,3 +37,5 @@ input[type=range]{padding:0;accent-color:var(--brand)}label{display:block;font-s
 @media(min-width:800px){body{padding-bottom:32px}nav{position:sticky;top:60px;inset:auto;border:0;border-bottom:1px solid var(--line);justify-content:center}nav a{flex:none;display:flex;padding:12px 18px;font-size:15px}#sheet{align-items:center}#card{border-radius:16px;padding:24px}#toast{bottom:24px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .tick{justify-content:flex-start;margin-bottom:12px}.tick label{font-size:16px;color:inherit}
+
+.rate{flex:1;color:var(--ink);font-size:16px;cursor:pointer}.rate b,.rate small{display:block}
