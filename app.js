@@ -12,7 +12,7 @@ const PLANS = [
   ['signals', 'Сигналы', 'Решаете и нажимаете сами', ['Всё из бесплатного', 'Действующие сигналы: вход, стоп, цели', 'Расчёт позиции под ваш счёт', 'Кнопка «Открыть позицию»', 'Уведомления']],
   ['auto', 'Автоматический', 'Приложение открывает и ведёт сделки', ['Всё из тарифа «Сигналы»', 'Позиции открываются сами', 'Стоп, цели и безубыток ведёт сервер', 'Ограничение числа сделок сразу']]
 ];
-const DEF = { plan: 'free', start: 10000, set: { strat: 'c3', picks: { c3: 0 }, rmode: 'pct', risk: 1, riskUsd: 100, exit: 'v1', auto: false, max: 5 }, orders: [], feed: [], unread: 0, tests: [], known: {}, ex: '', last: 0,
+const DEF = { plan: 'free', start: 10000, set: { strat: 'c3', picks: { c3: 0 }, rmode: 'pct', risk: 1, riskUsd: 50, exit: 'v1', auto: false, max: 5 }, orders: [], feed: [], unread: 0, tests: [], known: {}, ex: '', last: 0,
   notif: Object.fromEntries(Object.keys(NOTIF).map(k => [k, true])), a: { view: 'strat', filt: 0, per: 'all', from: '', to: '', dep: 1000, risk: 1, comp: true, fees: false, days: 30 }, sig: 'now' };
 let S = structuredClone(DEF);
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) S = { ...S, ...o, set: { ...DEF.set, ...o.set }, notif: { ...DEF.notif, ...o.notif }, a: { ...DEF.a, ...o.a } };
@@ -237,9 +237,9 @@ function sum(s, o, c) {          // сколько задействовать, �
 }
 function vProfile() {
   const s = S.set, rl = s.rmode === 'usd' ? s.riskUsd : balance() * s.risk / 100, perm = APK ? APK.perm() : self.Notification ? Notification.permission : 'none';
-  return `<h1>Профиль</h1><h2>Риск на сделку</h2>${seg('rmode', s.rmode, [['pct', 'Процент депозита'], ['usd', 'Сумма в $']])}
-  <div class="ctl">${s.rmode === 'usd' ? `<label>Риск, $<input type="number" id="s-riskUsd" data-set="riskUsd" min="1" value="${s.riskUsd}"></label>` : `<label>Риск, %<input type="number" id="s-risk" data-set="risk" min="0.1" max="10" step="0.1" value="${s.risk}"></label>`}</div>
-  <p class="mut">Если сработает стоп, потеря составит ${usd(rl)}, это ${num(rl / balance() * 100, 2)} R. 1 R равен 1% депозита. Для каждого сигнала приложение само считает сумму сделки по расстоянию до стопа. Комиссия биржи сюда не входит: у каждой биржи и у каждого счёта она своя.</p>
+  return `<h1>Профиль</h1><h2>Риск на сделку</h2>${seg('rmode', s.rmode, [['pct', 'Процент депозита'], ['usd', 'Сумма в USDT']])}
+  <div class="ctl">${s.rmode === 'usd' ? `<label>Убыток на сделку, USDT<input type="number" id="s-riskUsd" data-set="riskUsd" min="1" value="${s.riskUsd}"></label>` : `<label>Риск, %<input type="number" id="s-risk" data-set="risk" min="0.1" max="10" step="0.1" value="${s.risk}"></label>`}</div>
+  <p class="mut">Если сработает стоп, потеря составит ${s.rmode === 'usd' ? num(rl, 2) + ' USDT в каждой сделке' : usd(rl)}, это ${num(rl / balance() * 100, 2)} R. 1 R равен 1% депозита. Для каждого сигнала приложение само считает сумму сделки по расстоянию до стопа. Комиссия биржи сюда не входит: у каждой биржи и у каждого счёта она своя.</p>
   <h2>Стратегии и выход</h2><p>В торговле: ${picked().map(p => pname(...p)).join('; ') || 'ничего не выбрано'}.</p><button data-act="rate" style="margin-bottom:16px">Выбрать из рейтинга</button><div class="ctl"><label>Как фиксировать прибыль<select id="s-exit" data-set="exit">${opts([['v1', 'Две цели: 25% и 75%'], ['v2', 'Три цели: 25%, 25% и 50%']], s.exit)}</select></label></div>
   <h2>Автоматическая торговля</h2>${S.plan === 'auto' ? `<ul class="list"><li><label for="s-auto" style="font-size:16px;color:inherit">Открывать позиции без моего участия</label><input type="checkbox" id="s-auto" data-set="auto" ${s.auto ? 'checked' : ''}></li></ul><div class="ctl" style="margin-top:12px"><label>Сделок одновременно, не больше<input type="number" id="s-max" data-set="max" min="1" max="20" value="${s.max}"></label></div>` : '<div class="note">Доступна на автоматическом тарифе. <button data-act="go" data-v="plans">Посмотреть тарифы</button></div>'}
   <h2>Биржа</h2><div class="grid">${EX.map(([n, t]) => `<div class="box"><div class="row n"><div><h3>${n}</h3><small>${t}</small></div><button data-act="ex" data-v="${n}">${S.ex === n ? 'Выбрана' : 'Подключить'}</button></div></div>`).join('')}</div>
