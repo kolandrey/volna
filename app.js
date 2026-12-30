@@ -133,7 +133,7 @@ async function fresh() {
 }
 async function quote() {
   try { const j = await get(OKX + 'ticker?instId=ETH-USDT'); price = +j.data[0].last; live = true; } catch { live = false; }
-  head(); if (live && ready) { await candles(); const n = S.feed.length + S.unread; tick(); if (S.unread + S.feed.length !== n || ['signals', 'trades'].includes(tab())) paint(true); }
+  if (live && ready) { await candles(); const n = S.feed.length + S.unread; tick(); if (S.unread + S.feed.length !== n || ['signals', 'trades'].includes(tab())) paint(true); }
 }
 async function catchUp() {        // что было с ценой, пока приложение было закрыто
   const list = active().filter(o => !o.test); if (!list.length || !S.last) return;
@@ -146,26 +146,27 @@ async function catchUp() {        // что было с ценой, пока п�
 }
 
 /* ---------- экраны ---------- */
-const ICON = { signals: 'M3 16l5-6 4 4 8-9M15 5h5v5', trades: 'M4 7h13l-3-3M20 17H7l3 3', stats: 'M5 20V11M12 20V4M19 20v-6', plans: 'M3 6h18v12H3zM3 10h18', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6' };
-const TABS = [['signals', 'Сигналы'], ['trades', 'Сделки'], ['stats', 'Аналитика'], ['plans', 'Тарифы'], ['profile', 'Профиль']];
-const tab = () => { const h = location.hash.slice(1); return TABS.some(t => t[0] === h) ? h : 'signals'; };
+const ICON = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', signals: 'M3 16l5-6 4 4 8-9M15 5h5v5', trades: 'M4 7h13l-3-3M20 17H7l3 3', stats: 'M5 20V11M12 20V4M19 20v-6', plans: 'M3 6h18v12H3zM3 10h18', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6' };
+const TABS = [['home', 'Главная'], ['signals', 'Сигналы'], ['trades', 'Сделки'], ['stats', 'Аналитика'], ['profile', 'Профиль']];
+const tab = () => { const h = location.hash.slice(1); if (h === 'plans') { S.prof = 'plans'; return 'profile'; } return TABS.some(t => t[0] === h) ? h : 'home'; };
 const seg = (act, cur, items) => `<div class="seg">${items.map(([v, n]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${n}</button>`).join('')}</div>`;
 const levels = (s, t) => `<dl class="lv"><div><dt>Вход</dt><dd>${num(s.entry)}</dd></div><div><dt>Стоп-лосс</dt><dd class="dn">${num(s.stopNow || s.stop)}</dd></div><div><dt>Безубыток после</dt><dd>${num(s.be)}</dd></div>${t.map((x, i) => `<div><dt>Цель ${i + 1}</dt><dd class="up">${num(x)}</dd></div>`).join('')}</dl>`;
 const tg = s => s.targets.slice(0, M.SHARES[S.set.exit].length);
-function head() { $('#price').textContent = price ? 'ETH ' + num(price) : '…'; $('#feed').textContent = live ? 'цена OKX сейчас' : D ? 'снимок от ' + when(D.at) : 'загрузка'; }
+const now = o => `<small>${o.test ? 'Пробная цена' : live ? 'Цена сейчас' : 'Последняя цена'} <b>${num(o.simPx || (o.test && o.px) || price)}</b></small>`;   // цена своей монеты на каждой карточке
+const offline = () => live ? '' : `<div class="note warn">Нет связи с биржей. Данные от ${when(D.at)}.</div>`;
 
 function vSignals() {
-  const list = signals(), open = S.plan !== 'free', now = S.sig === 'now';
+  const list = signals(), open = S.plan !== 'free', cur = S.sig === 'now';
   const hm = new Map(); for (const [k, f] of picked()) for (const s of M.past(D.trades[k] || [], D.setups[k] || [], f)) { const id = [s.dir, s.entry.toFixed(2), s.stop.toFixed(2), s.closed].join(); if (hm.has(id)) hm.get(id).src.push(k); else hm.set(id, { ...s, src: [k] }); }
   const hist = [...hm.values()].sort((a, b) => b.closed - a.closed), key = S.set.exit === 'v1' ? 'r1' : 'r2';
   const rank = { limit: 0, market: 1, late: 2 }; list.sort((a, b) => rank[chance(a)] - rank[chance(b)] || b.seen - a.seen);
   return `<h1>Сигналы</h1><p class="mut">${picked().length ? 'В торговле: ' + picked().map(p => pname(...p)).join('; ') + '.' : 'Ни одна стратегия не выбрана.'} ${S.plan === 'auto' ? S.set.auto ? 'Автоматическая торговля включена.' : 'Автоматическая торговля выключена.' : ''}</p>
-  ${seg('sig', S.sig, [['now', 'Сейчас ' + list.length], ['hist', 'История ' + hist.length], ['rate', 'Рейтинг']])}
-  ${S.sig === 'rate' ? vRating() : now ? `${open ? '' : '<div class="note">Сигналы есть, но цены входа видны на платном тарифе. <button class="go" data-act="go" data-v="plans">Выбрать тариф</button></div>'}
+  ${offline()}${seg('sig', S.sig, [['now', 'Сейчас ' + list.length], ['hist', 'История ' + hist.length], ['rate', 'Рейтинг']])}
+  ${S.sig === 'rate' ? vRating() : cur ? `${open ? '' : '<div class="note">Сигналы есть, но цены входа видны на платном тарифе. <button class="go" data-act="go" data-v="plans">Выбрать тариф</button></div>'}
   <div class="grid">${list.map(s => { const c = chance(s), o = ordered(s); return `<article class="box"><div class="row"><span class="dir ${s.dir === 'long' ? 'up' : 'dn'}">${DIR[s.dir]} ETH</span><small>${s.test ? 'Пробный' : when(s.seen)}</small></div>
     ${s.src ? `<small>${s.src.map(k => pname(k, S.set.picks[k])).join('; ')}${s.st === 'potential' && s.src.every(k => S.set.picks[k]) ? '. ' + ({ true: 'Фильтр сейчас пройден', false: 'Фильтр сейчас не пройден', null: 'Фильтр проверяется' })[pass(s, Date.now())] : ''}</small>` : ''}
     <p>${o ? 'Вы в этом сигнале' : c === 'limit' ? 'Ждём цену входа' : c === 'market' ? 'Цена рядом со входом' : 'Сделка идёт, вход прошёл'}</p>
-    ${open ? levels(s, tg(s)) + sum(s, o, c) + `<button class="${o || c === 'late' ? '' : 'go'}" data-act="sigopen" data-v="${esc(s.key)}">${o || c === 'late' ? 'Посмотреть' : 'Открыть позицию'}</button>` : `<p class="mut">Вход, стоп и цели скрыты</p>`}</article>`; }).join('') || (picked().length ? '<p>Сейчас сигналов нет. Когда появится новый, он будет здесь.</p>' : '<p>Отметьте стратегии в рейтинге, и здесь появятся их сигналы.</p>')}</div>
+    ${now(s)}${open ? levels(s, tg(s)) + sum(s, o, c) + `<button class="${o || c === 'late' ? '' : 'go'}" data-act="sigopen" data-v="${esc(s.key)}">${o || c === 'late' ? 'Посмотреть' : 'Открыть позицию'}</button>` : `<p class="mut">Вход, стоп и цели скрыты</p>`}</article>`; }).join('') || (picked().length ? '<p>Сейчас сигналов нет. Когда появится новый, он будет здесь.</p>' : '<p>Отметьте стратегии в рейтинге, и здесь появятся их сигналы.</p>')}</div>
   ${open ? '<p style="margin-top:20px"><button data-act="test">Создать пробный сигнал</button></p>' : ''}`
   : `<ul class="list">${hist.map(s => `<li><div><b>${DIR[s.dir]} от ${num(s.entry)}</b><small>${s.src.map(no).join(', ')}, ${s.entered ? when(s.entered) + ' – ' : ''}${when(s.closed)}</small></div><b class="${cls(s[key])}">${R(s[key])}</b></li>`).join('')}</ul><p class="mut" style="margin-top:12px">1 R равен 1% депозита: столько теряется на стопе при риске 1%. Комиссии здесь не вычтены.</p>`}<p class="mut" style="margin-top:20px"><small>Демо-версия. Сигналы не являются советом покупать или продавать.</small></p>`;
 }
@@ -180,12 +181,12 @@ function vRating() {              // те же строки, что в «Рей�
 }
 function vTrades() {
   const act = active(), done = S.orders.filter(o => o.st === 'closed' || o.st === 'cancelled'), fl = act.reduce((a, o) => a + M.floating(o, pxOf(o)), 0), b = balance();
-  return `<h1>Сделки</h1><p class="mut">Демо-счёт. Настоящие деньги и биржи не участвуют. Результаты без комиссии биржи.</p>
+  return `<h1>Сделки</h1><p class="mut">Демо-счёт. Настоящие деньги и биржи не участвуют. Результаты без комиссии биржи.</p>${offline()}
   <dl class="kpi"><div><dt>Баланс</dt><dd>${usd(b)}</dd></div><div><dt>Открытая прибыль</dt><dd class="${cls(fl)}">${sg(fl, usd)}</dd></div><div><dt>Под риском сейчас</dt><dd>${num(act.reduce((a, o) => a + M.atRisk(o), 0) / b * 100, 2)} R</dd></div></dl>
   ${act.length ? `<div class="grid">${act.map(o => { const px = pxOf(o), f = M.floating(o, px), lo = Math.min(o.stop, o.entry) * .99, hi = Math.max(o.stop, ...o.targets) * 1.005, a = o.dir === 'long' ? lo : Math.min(...o.targets) * .995, z = o.dir === 'long' ? hi : o.stop * 1.01;
     return `<article class="box"><div class="row"><span class="dir ${o.dir === 'long' ? 'up' : 'dn'}">${DIR[o.dir]} ETH</span><small>${o.test ? 'Пробная' : ''} ${o.st === 'pending' ? 'ждёт входа' : o.atBe ? 'стоп в безубытке' : 'открыта'}</small></div>
     ${o.st === 'open' ? `<div class="row"><b class="${cls(f + o.pnl)}" style="font-size:24px">${sg(f + o.pnl, usd)}</b><small>${R(M.inR(o, f + o.pnl))}, осталось ${num(o.left * 100, 0)}%</small></div>` : ''}
-    <small>${num(o.qty, 4)} ETH, риск на сделку ${num(M.inR(o, M.risked(o)), 2)} R (${usd(M.risked(o))})</small>${levels(o, o.targets)}
+    <small>${num(o.qty, 4)} ETH, риск на сделку ${num(M.inR(o, M.risked(o)), 2)} R (${usd(M.risked(o))})</small>${now(o)}${levels(o, o.targets)}
     ${o.test ? `<label>Двигайте цену: <b id="sp-${esc(o.id)}">${num(px)}</b><input type="range" id="sl-${esc(o.id)}" data-slide="${esc(o.id)}" min="${a}" max="${z}" step="0.01" value="${px}"></label>` : ''}
     <button data-act="exit" data-v="${esc(o.id)}">${o.st === 'pending' ? 'Снять ордер' : 'Закрыть позицию'}</button></article>`; }).join('')}</div>`
     : `<div class="note">Открытых сделок нет. <button data-act="go" data-v="signals">Перейти к сигналам</button></div>`}
@@ -223,9 +224,28 @@ function vStats() {
 }
 const opts = (l, cur) => l.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(n)}</option>`).join('');
 const volume = () => { const m = new Date(); m.setDate(1); m.setHours(0, 0, 0, 0); return S.orders.filter(o => (o.closedAt || o.opened || 0) >= m).reduce((a, o) => a + o.volume, 0); };
+let homeData = null;
+function vHome() {               // презентация: настоящая статистика лучшей стратегии за 30 дней
+  const best = M.rating(D.trades, S.set.exit, Date.now() - 30 * 864e5).good[0], col = S.set.exit === 'v1' ? 1 : 2;
+  const l = best ? (D.trades[best.k] || []).filter(t => t[0] >= Date.now() - 30 * 864e5 && (t[3] & best.f) === best.f).sort((x, y) => x[0] - y[0]) : [];
+  const eq = M.equity(l.map(t => t[col]), 1000, 1, true), end = eq.at(-1) || 1000;
+  homeData = l.length ? [{ x: l[0][0] - 36e5, y: 1000, t: 'Старт' }, ...l.map((t, i) => ({ x: t[0], y: eq[i], t: when(t[0]) + ', ' + R(t[col]) }))] : [];
+  const past = best ? M.past(D.trades[best.k] || [], D.setups[best.k] || [], best.f).sort((x, y) => y.closed - x.closed).slice(0, 5) : [], key = S.set.exit === 'v1' ? 'r1' : 'r2';
+  return `<section class="hero"><div class="wrap"><h1>Вы заранее знаете, сколько можете потерять</h1><p>Волна находит сделку, показывает вход, стоп и цели и сама считает сумму под ваш риск.</p>
+  <div class="row cta"><button data-act="go" data-v="signals">Смотреть сигналы</button><button class="ghost" data-act="rate">Все стратегии</button></div></div></section>
+  ${best ? `<h2 style="margin-top:0">Лучшая стратегия за 30 дней</h2><p class="mut">${pname(best.k, best.f)}, сделки с ${day(l[0][0])} по ${day(l.at(-1)[0])}. Пример на депозите $1 000 с риском 1% на сделку.</p>
+  <p class="big ${cls(end - 1000)}">${sg(end - 1000, usd)}</p>
+  <dl class="kpi"><div><dt>Итог</dt><dd class="${cls(best.sum)}">${R(best.sum)}</dd></div><div><dt>Сделок</dt><dd>${best.n}</dd></div><div><dt>В плюс</dt><dd>${num(best.rate * 100, 0)}%</dd></div><div><dt>Просадка</dt><dd>${best.dd ? '−' : ''}${num(best.dd, 1)} R</dd></div></dl>
+  <div class="ch" id="c-home"></div>
+  <p class="mut"><small>Это расчёт по прошлым сигналам, а не доход на реальном счёте. Стратегия выбрана как лучшая уже по итогам, у других результат ниже, есть и убыточные: они в <button class="link" data-act="rate">рейтинге</button>. ${best.f ? 'Фильтр подобран на этих же сделках. ' : ''}Комиссии не вычтены. Прошлый результат не обещает будущего.</small></p>
+  <h2>Последние сделки этой стратегии</h2><ul class="list">${past.map(s => `<li><div><b>${DIR[s.dir]} ETH от ${num(s.entry)}</b><small>Закрыта ${when(s.closed)}</small></div><b class="${cls(s[key])}">${R(s[key])}</b></li>`).join('')}</ul>` : '<div class="note">За последние 30 дней закрытых сделок мало, статистика появится позже.</div>'}
+  <h2>Как это работает</h2><ol class="how"><li><b>Задаёте риск</b><span>Например, 50 USDT или 1% депозита на сделку.</span></li><li><b>Выбираете стратегии</b><span>В рейтинге видны итог, просадка и число сделок каждой.</span></li><li><b>Открываете сделку</b><span>Сами одной кнопкой или автоматически. Пока это демо-счёт без настоящих денег.</span></li></ol>
+  <div class="row cta"><button class="go" data-act="go" data-v="signals">Перейти к сигналам</button><button data-act="go" data-v="plans">Тарифы</button></div>
+  <p class="mut" style="margin-top:20px"><small>Сигналы не являются советом покупать или продавать.</small></p>`;
+}
 function vPlans() {
   const need = 67000, v = volume(), k = Math.min(1, v / need);
-  return `<h1>Тарифы</h1><p class="mut">Цены ещё не назначены, оплаты нет. Включайте любой тариф, чтобы проверить его.</p>
+  return `<p class="mut">Цены ещё не назначены, оплаты нет. Включайте любой тариф, чтобы проверить его.</p>
   <div class="grid">${PLANS.map(([id, n, d, f]) => `<article class="box ${S.plan === id ? 'zone' : ''}"><h3>${n}</h3><p class="mut">${d}</p><ul style="margin:0;padding-left:20px">${f.map(x => `<li>${x}</li>`).join('')}</ul><button class="${S.plan === id ? '' : 'go'}" data-act="plan" data-v="${id}" ${S.plan === id ? 'disabled' : ''}>${S.plan === id ? 'Ваш тариф' : 'Включить для проверки'}</button></article>`).join('')}</div>
   <h2>Скидка 20% за торговлю</h2><div class="box"><p>Откройте счёт на бирже по нашей ссылке и наторгуйте нужный объём за месяц. Следующий месяц подписки будет дешевле на 20%.</p><div class="bar"><i style="width:${k * 100}%"></i></div><div class="row"><span>${usd(v, 0)} из ${usd(need, 0)}</span><b>${k < 1 ? 'Осталось ' + usd(need - v, 0) : 'Скидка получена'}</b></div><small>Сейчас считается объём демо-счёта. Порог предварительный.</small></div>
   <h2>Пригласить друга</h2><div class="box"><p>Друг получает 10% скидки на первый платёж, вы получаете 20% от его платежей в течение года.</p><div class="row"><b style="font-size:24px">VOLNA-DEMO</b><button data-act="copy" data-v="VOLNA-DEMO">Скопировать код</button></div><dl class="lv"><div><dt>Приглашено</dt><dd>0</dd></div><div><dt>Оплатили</dt><dd>0</dd></div><div><dt>Начислено</dt><dd>$0</dd></div></dl><small>Код пока для примера, проценты предварительные.</small></div>`;
@@ -235,9 +255,19 @@ function sum(s, o, c) {          // сколько задействовать, �
   const z = M.size(c === 'market' ? { ...s, entry: s.test ? s.px : price } : s, S.set, balance());
   return z.error ? `<p class="mut">${z.error}</p>` : `<p>Сумма сделки <b>${usd(z.notional, 0)}</b><br><small>На стопе −${num(z.r, 2)} R (${usd(z.loss)}), без комиссии</small></p>`;
 }
+function vAccount() {            // вход появится вместе с сервером: до этого почту и пароль не спрашиваем
+  const n = S.orders.filter(o => o.st === 'closed').length;
+  return `<div class="box zone"><h2 style="margin:0">Вход и регистрация</h2><p>С аккаунтом сделки, настройки и тариф будут одинаковыми на всех ваших устройствах.</p><button data-act="login" data-v="google">Продолжить с Google</button><button data-act="login" data-v="mail">Войти по электронной почте</button><small>Вход ещё не подключён. Сейчас всё хранится только на этом устройстве.</small></div>
+  <h2>Ваши данные</h2><ul class="list">${[['Аккаунт', 'без регистрации'], ['Тариф', PLANS.find(p => p[0] === S.plan)[1], 'plans'], ['Биржа', S.ex ? S.ex + ', демо' : 'не выбрана', 'set'], ['Демо-счёт', `${usd(balance())}, закрыто сделок: ${n}`]].map(([k, v, to]) => `<li><div><small>${k}</small><b>${v}</b></div>${to ? `<button data-act="prof" data-v="${to}">Изменить</button>` : ''}</li>`).join('')}</ul>
+  <h2>Демо-счёт</h2><p class="mut">Начальный баланс $10 000. Сброс удалит все сделки и уведомления, настройки останутся.</p><button data-act="reset">Начать демо-счёт заново</button>`;
+}
 function vProfile() {
+  const t = S.prof || 'acc';
+  return `<h1>Профиль</h1>${seg('prof', t, [['acc', 'Аккаунт'], ['plans', 'Тарифы'], ['set', 'Настройки']])}${{ acc: vAccount, plans: vPlans, set: vSettings }[t]()}`;
+}
+function vSettings() {
   const s = S.set, rl = s.rmode === 'usd' ? s.riskUsd : balance() * s.risk / 100, perm = APK ? APK.perm() : self.Notification ? Notification.permission : 'none';
-  return `<h1>Профиль</h1><h2>Риск на сделку</h2>${seg('rmode', s.rmode, [['pct', 'Процент депозита'], ['usd', 'Сумма в USDT']])}
+  return `<h2 style="margin-top:0">Риск на сделку</h2>${seg('rmode', s.rmode, [['pct', 'Процент депозита'], ['usd', 'Сумма в USDT']])}
   <div class="ctl">${s.rmode === 'usd' ? `<label>Убыток на сделку, USDT<input type="number" id="s-riskUsd" data-set="riskUsd" min="1" value="${s.riskUsd}"></label>` : `<label>Риск, %<input type="number" id="s-risk" data-set="risk" min="0.1" max="10" step="0.1" value="${s.risk}"></label>`}</div>
   <p class="mut">Если сработает стоп, потеря составит ${s.rmode === 'usd' ? num(rl, 2) + ' USDT в каждой сделке' : usd(rl)}, это ${num(rl / balance() * 100, 2)} R. 1 R равен 1% депозита. Для каждого сигнала приложение само считает сумму сделки по расстоянию до стопа. Комиссия биржи сюда не входит: у каждой биржи и у каждого счёта она своя.</p>
   <h2>Стратегии и выход</h2><p>В торговле: ${picked().map(p => pname(...p)).join('; ') || 'ничего не выбрано'}.</p><button data-act="rate" style="margin-bottom:16px">Выбрать из рейтинга</button><div class="ctl"><label>Как фиксировать прибыль<select id="s-exit" data-set="exit">${opts([['v1', 'Две цели: 25% и 75%'], ['v2', 'Три цели: 25%, 25% и 50%']], s.exit)}</select></label></div>
@@ -245,8 +275,7 @@ function vProfile() {
   <h2>Биржа</h2><div class="grid">${EX.map(([n, t]) => `<div class="box"><div class="row n"><div><h3>${n}</h3><small>${t}</small></div><button data-act="ex" data-v="${n}">${S.ex === n ? 'Выбрана' : 'Подключить'}</button></div></div>`).join('')}</div>
   <h2>Уведомления</h2><p class="mut">${perm === 'granted' ? 'Разрешены на этом устройстве.' : perm === 'denied' ? 'Запрещены в настройках браузера.' : 'Пока показываются только внутри приложения.'} Когда приложение полностью закрыто, они не приходят: для этого нужен сервер.</p>${perm === 'default' ? '<button data-act="perm">Разрешить уведомления</button>' : ''}
   <ul class="list">${Object.entries(NOTIF).map(([k, n]) => `<li><label for="n-${k}" style="font-size:16px;color:inherit">${n}</label><input type="checkbox" id="n-${k}" data-notif="${k}" ${S.notif[k] ? 'checked' : ''}></li>`).join('')}</ul>
-  ${APK ? '' : `<h2>Установить на телефон</h2><div class="grid"><div class="box"><h3>Android: файлом</h3><p>Скачайте файл, откройте его и разрешите установку, если телефон спросит.</p><a class="btn go" href="volna.apk" download>Скачать файл</a></div><div class="box"><h3>Android: через браузер</h3><p>${installer ? 'Нажмите кнопку и подтвердите установку.' : 'В меню Chrome (три точки) выберите «Установить приложение».'}</p>${installer ? '<button class="go" data-act="install">Установить</button>' : ''}</div><div class="box"><h3>iPhone</h3><p>В Safari нажмите «Поделиться», затем «На экран Домой».</p></div></div>`}
-  <h2>Демо-счёт</h2><p class="mut">Начальный баланс $10 000. Сброс удалит все сделки и уведомления, настройки останутся.</p><button data-act="reset">Начать демо-счёт заново</button>`;
+  ${APK ? '' : `<h2>Установить на телефон</h2><div class="grid"><div class="box"><h3>Android: файлом</h3><p>Скачайте файл, откройте его и разрешите установку, если телефон спросит.</p><a class="btn go" href="volna.apk" download>Скачать файл</a></div><div class="box"><h3>Android: через браузер</h3><p>${installer ? 'Нажмите кнопку и подтвердите установку.' : 'В меню Chrome (три точки) выберите «Установить приложение».'}</p>${installer ? '<button class="go" data-act="install">Установить</button>' : ''}</div><div class="box"><h3>iPhone</h3><p>В Safari нажмите «Поделиться», затем «На экран Домой».</p></div></div>`}`;
 }
 
 /* ---------- окна ---------- */
@@ -290,6 +319,7 @@ function bars(box, l) {
   hover(box, e => { const i = Math.max(0, Math.min(l.length - 1, Math.floor((e - L) / w))); return [L + w * (i + .5), l[i][0] + ': ' + R(l[i][1])]; });
 }
 function charts() {
+  if (tab() === 'home' && homeData) return plot($('#c-home'), homeData, day);
   if (tab() !== 'stats' || !chartData) return; plot($('#c-eq'), chartData.eq, day); bars($('#c-day'), chartData.days);
   if (chartData.fc) plot($('#c-fc'), chartData.fc.points.map(p => ({ x: p.day, y: p.mid, ...p })), d => num(d, 0) + '-й день', true);
 }
@@ -300,12 +330,13 @@ function paint(soft) {
   if (soft && f && $('#main').contains(f) && /INPUT|SELECT/.test(f.tagName)) return;
   $('#nav').innerHTML = TABS.map(([k, n]) => `<a href="#${k}" ${k === t ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg>${n}</a>`).join('');
   const id = f && f.id, act = f && f.dataset && f.dataset.act, v = f && f.dataset && f.dataset.v;
-  $('#main').innerHTML = { signals: vSignals, trades: vTrades, stats: vStats, plans: vPlans, profile: vProfile }[t]();
-  $('#dot').hidden = !S.unread; head(); charts();
+  $('#main').innerHTML = { home: vHome, signals: vSignals, trades: vTrades, stats: vStats, profile: vProfile }[t]();
+  $('#dot').hidden = !S.unread; charts();
   const again = id && id !== 'main' && document.getElementById(id) || act && [...document.querySelectorAll('#main [data-act]')].find(e => e.dataset.act === act && e.dataset.v === v); if (again) again.focus({ preventScroll: true });
 }
 const ACT = {
-  shut, go: v => { shut(); location.hash = v; }, sig: v => { S.sig = v; }, view: v => { S.a.view = v; }, per: v => { S.a.per = v; }, rper: v => { S.a.rper = v; }, rate: () => { S.sig = 'rate'; location.hash = 'signals'; }, days: v => { S.a.days = +v; }, rmode: v => { S.set.rmode = v; },
+  shut, go: v => { shut(); if (v === 'plans' || v === 'profile') { S.prof = v === 'plans' ? 'plans' : 'set'; v = 'profile'; } location.hash = v; scrollTo(0, 0); }, prof: v => { S.prof = v; if (location.hash === '#plans') history.replaceState(null, '', '#profile'); scrollTo(0, 0); },
+  login: v => show(`<div class="row"><h2 style="margin:0">${v === 'google' ? 'Вход через Google' : 'Вход по почте'}</h2><button data-act="shut">Закрыть</button></div><p>Вход ещё не подключён, для него нужен сервер. Задуман такой путь:</p><ol>${(v === 'google' ? ['Нажать «Продолжить с Google»', 'Выбрать свой аккаунт в окне Google', 'Вернуться в приложение уже с аккаунтом'] : ['Ввести адрес почты', 'Получить письмо с кодом из шести цифр', 'Ввести код и войти, пароль придумывать не нужно']).map(x => `<li>${x}</li>`).join('')}</ol><p class="mut">Демо-сделки с этого устройства перенесутся в аккаунт.</p>`), sig: v => { S.sig = v; }, view: v => { S.a.view = v; }, per: v => { S.a.per = v; }, rper: v => { S.a.rper = v; }, rate: () => { S.sig = 'rate'; location.hash = 'signals'; }, days: v => { S.a.days = +v; }, rmode: v => { S.set.rmode = v; },
   sigopen: v => { const s = signals().find(x => x.key === v); if (s) sigSheet(s); },
   buy: v => { const s = signals().find(x => x.key === v), e = s ? place(s) : 'Сигнал уже не действует.'; if (e) return toast(e); shut(); location.hash = 'trades'; },
   test: () => { const s = testSignal(); S.tests = [s]; note('signal', `Пробный сигнал: лонг ETH от ${num(s.entry)}`); auto(); },
@@ -333,7 +364,7 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => { const id = e.target.dataset.slide; if (!id) return; const o = S.orders.find(x => x.id === id), was = o.st + o.left + o.atBe; slide(o, +e.target.value); const l = document.getElementById('sp-' + id); if (l) l.textContent = num(o.simPx); if (was !== o.st + o.left + o.atBe) paint(); });
 addEventListener('hashchange', () => { paint(); scrollTo(0, 0); });
 self.volnaPerm = () => paint();
-document.addEventListener('visibilitychange', () => { if (APK && ready && !document.hidden && location.hash === '#profile') paint(); });
+document.addEventListener('visibilitychange', () => { if (APK && ready && !document.hidden && tab() === 'profile') paint(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; paint(true); });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(charts, 150); });
 if ('serviceWorker' in navigator) try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
