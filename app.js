@@ -146,7 +146,9 @@ async function catchUp() {        // что было с ценой, пока п�
 }
 
 /* ---------- экраны ---------- */
-const ICON = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', signals: 'M3 16l5-6 4 4 8-9M15 5h5v5', trades: 'M4 7h13l-3-3M20 17H7l3 3', stats: 'M5 20V11M12 20V4M19 20v-6', plans: 'M3 6h18v12H3zM3 10h18', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6' };
+const ICON = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', signals: 'M3 16l5-6 4 4 8-9M15 5h5v5', trades: 'M4 7h13l-3-3M20 17H7l3 3', stats: 'M5 20V11M12 20V4M19 20v-6', plans: 'M3 6h18v12H3zM3 10h18', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6', star: 'M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.200L3 9.600l6.3-.8z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', auto: 'M13 3L5 14h6l-1 7 8-11h-6z', bank: 'M4 9l8-5 8 5zM6 9v8M10 9v8M14 9v8M18 9v8M4 20h16', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', phone: 'M7 3h10v18H7zM11 18h2', gift: 'M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9c-5 0-5-6-2-5 1.5.5 2 3 2 5zM12 9c5 0 5-6 2-5-1.5.5-2 3-2 5z', next: 'M9 5l7 7-7 7' };
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`, ic = k => `<span class="ic">${svg(k)}</span>`, hd = (k, t, first) => `<h2 class="hd"${first ? ' style="margin-top:0"' : ''}>${ic(k)}${t}</h2>`;
+const pill = (x, t = R(x)) => `<span class="pill ${cls(x)}">${t}</span>`;
 const TABS = [['home', 'Главная'], ['signals', 'Сигналы'], ['trades', 'Сделки'], ['stats', 'Аналитика'], ['profile', 'Профиль']];
 const tab = () => { const h = location.hash.slice(1); if (h === 'plans') { S.prof = 'plans'; return 'profile'; } return TABS.some(t => t[0] === h) ? h : 'home'; };
 const seg = (act, cur, items) => `<div class="seg">${items.map(([v, n]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${n}</button>`).join('')}</div>`;
@@ -168,11 +170,11 @@ function vSignals() {
     <p>${o ? 'Вы в этом сигнале' : c === 'limit' ? 'Ждём цену входа' : c === 'market' ? 'Цена рядом со входом' : 'Сделка идёт, вход прошёл'}</p>
     ${now(s)}${open ? levels(s, tg(s)) + sum(s, o, c) + `<button class="${o || c === 'late' ? '' : 'go'}" data-act="sigopen" data-v="${esc(s.key)}">${o || c === 'late' ? 'Посмотреть' : 'Открыть позицию'}</button>` : `<p class="mut">Вход, стоп и цели скрыты</p>`}</article>`; }).join('') || (picked().length ? '<p>Сейчас сигналов нет. Когда появится новый, он будет здесь.</p>' : '<p>Отметьте стратегии в рейтинге, и здесь появятся их сигналы.</p>')}</div>
   ${open ? '<p style="margin-top:20px"><button data-act="test">Создать пробный сигнал</button></p>' : ''}`
-  : `<ul class="list">${hist.map(s => `<li><div><b>${DIR[s.dir]} от ${num(s.entry)}</b><small>${s.src.map(no).join(', ')}, ${s.entered ? when(s.entered) + ' – ' : ''}${when(s.closed)}</small></div><b class="${cls(s[key])}">${R(s[key])}</b></li>`).join('')}</ul><p class="mut" style="margin-top:12px">1 R равен 1% депозита: столько теряется на стопе при риске 1%. Комиссии здесь не вычтены.</p>`}<p class="mut" style="margin-top:20px"><small>Демо-версия. Сигналы не являются советом покупать или продавать.</small></p>`;
+  : `<ul class="list">${hist.map(s => `<li><div><b>${DIR[s.dir]} от ${num(s.entry)}</b><small>${s.src.map(no).join(', ')}, ${s.entered ? when(s.entered) + ' – ' : ''}${when(s.closed)}</small></div>${pill(s[key])}</li>`).join('')}</ul><p class="mut" style="margin-top:12px">1 R равен 1% депозита: столько теряется на стопе при риске 1%. Комиссии здесь не вычтены.</p>`}<p class="mut" style="margin-top:20px"><small>Демо-версия. Сигналы не являются советом покупать или продавать.</small></p>`;
 }
 function vRating() {              // те же строки, что в «Рейтинге» сайта: стратегия с фильтром
   const per = S.a.rper || 'all', r = M.rating(D.trades, S.set.exit, per === 'all' ? 0 : Date.now() - per * 864e5);
-  const row = x => { const s = M.STRATEGIES.find(y => y.k === x.k), id = 'p-' + x.k + x.f; return `<li><label for="${id}" class="rate"><b>${pname(x.k, x.f)}</b><small>${s.name}</small><small>Сделок ${x.n}, винрейт ${num(x.rate * 100, 0)}%, просадка ${x.dd ? '−' : ''}${num(x.dd, 1)} R</small></label><b class="${cls(x.sum)}">${R(x.sum)}</b><input type="checkbox" id="${id}" data-pick="${x.k}:${x.f}" ${S.set.picks[x.k] === x.f ? 'checked' : ''}></li>`; };
+  const row = x => { const s = M.STRATEGIES.find(y => y.k === x.k), id = 'p-' + x.k + x.f; return `<li><label for="${id}" class="rate"><b>${pname(x.k, x.f)}</b><small>${s.name}</small><small>Сделок ${x.n}, винрейт ${num(x.rate * 100, 0)}%, просадка ${x.dd ? '−' : ''}${num(x.dd, 1)} R</small></label>${pill(x.sum)}<input type="checkbox" id="${id}" data-pick="${x.k}:${x.f}" ${S.set.picks[x.k] === x.f ? 'checked' : ''}></li>`; };
   const list = l => l.length ? `<ul class="list">${l.map(row).join('')}</ul>` : '<p>За этот период таких нет.</p>';
   return `<p>Отметьте стратегии: в торговлю пойдут сигналы только отмеченных. У каждой стратегии включается одна настройка.</p>
   ${seg('rper', per, [['all', 'Всё время'], ['30', 'Месяц'], ['7', 'Неделя']])}${list(r.good)}
@@ -190,7 +192,7 @@ function vTrades() {
     ${o.test ? `<label>Двигайте цену: <b id="sp-${esc(o.id)}">${num(px)}</b><input type="range" id="sl-${esc(o.id)}" data-slide="${esc(o.id)}" min="${a}" max="${z}" step="0.01" value="${px}"></label>` : ''}
     <button data-act="exit" data-v="${esc(o.id)}">${o.st === 'pending' ? 'Снять ордер' : 'Закрыть позицию'}</button></article>`; }).join('')}</div>`
     : `<div class="note">Открытых сделок нет. <button data-act="go" data-v="signals">Перейти к сигналам</button></div>`}
-  ${done.length ? `<h2>Завершённые</h2><ul class="list">${done.map(o => `<li><div><b>${DIR[o.dir]} от ${num(o.entry)}</b><small>${when(o.closedAt)}, ${({ stop: 'стоп-лосс', be: 'безубыток', target: 'все цели', hand: 'закрыта вручную' })[o.why] || 'ордер снят'}</small></div><b class="${cls(o.pnl)}">${o.st === 'cancelled' ? 'без входа' : sg(o.pnl, usd) + ' · ' + R(M.inR(o, o.pnl))}</b></li>`).join('')}</ul>` : ''}`;
+  ${done.length ? `<h2>Завершённые</h2><ul class="list">${done.map(o => `<li><div><b>${DIR[o.dir]} от ${num(o.entry)}</b><small>${when(o.closedAt)}${o.st === 'closed' ? ', ' + R(M.inR(o, o.pnl)) : ''}, ${({ stop: 'стоп-лосс', be: 'безубыток', target: 'все цели', hand: 'закрыта вручную' })[o.why] || 'ордер снят'}</small></div>${o.st === 'cancelled' ? pill(0, 'без входа') : pill(o.pnl, sg(o.pnl, usd))}</li>`).join('')}</ul>` : ''}`;
 }
 function rows() {                // сделки для аналитики: [время, R, $]; 1 R = 1% депозита, поэтому риск уже внутри R
   const a = S.a; let l = a.view === 'me' ? S.orders.filter(o => o.st === 'closed').map(o => [o.closedAt, M.inR(o, o.pnl), o.pnl])
@@ -224,31 +226,48 @@ function vStats() {
 }
 const opts = (l, cur) => l.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(n)}</option>`).join('');
 const volume = () => { const m = new Date(); m.setDate(1); m.setHours(0, 0, 0, 0); return S.orders.filter(o => (o.closedAt || o.opened || 0) >= m).reduce((a, o) => a + o.volume, 0); };
-let homeData = null;
+let homeData = null, homeWin = null, cdlBad = '', cdlBusy = false;
+async function trade() {         // настоящие свечи вокруг показанной сделки; хранятся, чтобы не загружать повторно
+  const s = homeWin, box = $('#c-cdl'); if (!s || !box) return; if (S.cdl && S.cdl.key === s.key) return candleChart(box, s, S.cdl.k); if (cdlBusy) return; cdlBusy = true;
+  const from = s.five[0][0], span = (s.closed - from) / 6e4, [bar, len] = [['3m', 3], ['5m', 5], ['15m', 15], ['30m', 30], ['1H', 60], ['4H', 240]].find(b => span / b[1] <= 48) || ['4H', 240];
+  try { const n = Math.min(100, Math.ceil(span / len) + 8), j = await get(`${OKX}history-candles?instId=ETH-USDT&bar=${bar}&limit=${n}&after=${s.closed + 4 * len * 6e4}`); if (!j.data || j.data.length < 10) throw Error('candles');
+    S.cdl = { key: s.key, k: j.data.map(c => c.slice(0, 5).map(Number)).reverse() }; save(); } catch { cdlBad = s.key; }
+  cdlBusy = false; if (tab() === 'home') paint(true);
+}
+function candleChart(box, s, k) {
+  const W = box.clientWidth, H = 220, P = 66, hit = tg(s).slice(0, Math.max(1, s.hits.filter(h => h.startsWith('цель')).length)), all = [...k.flatMap(c => [c[2], c[3]]), s.entry, s.stop, ...hit], hi = Math.max(...all), lo = Math.min(...all);
+  const Y = v => 12 + (hi - v) / (hi - lo) * (H - 44), w = (W - P) / k.length, X = i => w * (i + .5), bw = Math.max(2, w * .64), e = Math.max(0, k.findLastIndex ? k.findLastIndex(c => c[0] <= s.entered) : k.filter(c => c[0] <= s.entered).length - 1);
+  const lab = [[s.entry, 'Вход', '--ink'], [s.stop, 'Стоп', '--dn'], ...hit.map((v, i) => [v, 'Цель ' + (i + 1), '--up'])].map(l => [...l, Y(l[0])]).sort((x, y) => x[3] - y[3]); lab.forEach((l, i) => { l[4] = Math.max(l[3], i ? lab[i - 1][4] + 18 : 0); });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Свечи сделки: вход ${num(s.entry)}, стоп ${num(s.stop)}">${lab.map(l => `<line x1="0" x2="${W - P + 4}" y1="${l[3]}" y2="${l[3]}" stroke="var(${l[2]})" stroke-dasharray="4 5" opacity=".6"/><text x="${W - P + 10}" y="${l[4] + 4}" fill="var(${l[2]})">${l[1]}</text>`).join('')}
+  ${k.map((c, i) => { const g = c[4] >= c[1] ? '--up' : '--dn', t = Y(Math.max(c[1], c[4])); return `<g fill="var(${g})"><rect x="${X(i) - .6}" y="${Y(c[2])}" width="1.2" height="${Math.max(1, Y(c[3]) - Y(c[2]))}"/><rect x="${X(i) - bw / 2}" y="${t}" width="${bw}" height="${Math.max(1.5, Y(Math.min(c[1], c[4])) - t)}" rx="1"/></g>`; }).join('')}
+  <circle cx="${X(e)}" cy="${Y(s.entry)}" r="9" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="0" y="${H - 4}" fill="var(--mut)">${when(k[0][0])}</text><text x="${W - P}" y="${H - 4}" text-anchor="end" fill="var(--mut)">${when(k.at(-1)[0])}</text></svg>`;
+}
 function vHome() {               // презентация: настоящая статистика лучшей стратегии за 30 дней
   const best = M.rating(D.trades, S.set.exit, Date.now() - 30 * 864e5).good[0], col = S.set.exit === 'v1' ? 1 : 2;
   const l = best ? (D.trades[best.k] || []).filter(t => t[0] >= Date.now() - 30 * 864e5 && (t[3] & best.f) === best.f).sort((x, y) => x[0] - y[0]) : [];
   const eq = M.equity(l.map(t => t[col]), 1000, 1, true), end = eq.at(-1) || 1000;
   homeData = l.length ? [{ x: l[0][0] - 36e5, y: 1000, t: 'Старт' }, ...l.map((t, i) => ({ x: t[0], y: eq[i], t: when(t[0]) + ', ' + R(t[col]) }))] : [];
   const past = best ? M.past(D.trades[best.k] || [], D.setups[best.k] || [], best.f).sort((x, y) => y.closed - x.closed).slice(0, 5) : [], key = S.set.exit === 'v1' ? 'r1' : 'r2';
-  return `<section class="hero"><div class="wrap"><h1>Вы заранее знаете, сколько можете потерять</h1><p>Волна находит сделку, показывает вход, стоп и цели и сама считает сумму под ваш риск.</p>
-  <div class="row cta"><button data-act="go" data-v="signals">Смотреть сигналы</button><button class="ghost" data-act="rate">Все стратегии</button></div></div></section>
-  ${best ? `<h2 style="margin-top:0">Лучшая стратегия за 30 дней</h2><p class="mut">${pname(best.k, best.f)}, сделки с ${day(l[0][0])} по ${day(l.at(-1)[0])}. Пример на депозите $1 000 с риском 1% на сделку.</p>
-  <p class="big ${cls(end - 1000)}">${sg(end - 1000, usd)}</p>
-  <dl class="kpi"><div><dt>Итог</dt><dd class="${cls(best.sum)}">${R(best.sum)}</dd></div><div><dt>Сделок</dt><dd>${best.n}</dd></div><div><dt>В плюс</dt><dd>${num(best.rate * 100, 0)}%</dd></div><div><dt>Просадка</dt><dd>${best.dd ? '−' : ''}${num(best.dd, 1)} R</dd></div></dl>
-  <div class="ch" id="c-home"></div>
+  const win = best && M.past(D.trades[best.k] || [], D.setups[best.k] || [], best.f).filter(s => s[key] > 0 && s.entered && s.closed >= Date.now() - 30 * 864e5).sort((x, y) => y[key] - x[key])[0]; homeWin = win || null;
+  const step = (n, act, v, t, d) => `<button class="go-to" data-act="${act}" data-v="${v}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span>${svg('next')}</button>`;
+  return `<section class="hero"><div><h1>Знаете свой риск <span>ещё до входа</span></h1><p>Вход, стоп, цели и сумма сделки уже посчитаны.</p></div>
+  ${win && cdlBad !== win.key ? `<div class="box lit"><div class="row n"><h3>${DIR[win.dir]} ETH, ${day(win.entered)}</h3>${pill(win[key])}</div><small>Лучшая сделка стратегии ${no(best.k)} за 30 дней</small><div class="cdl" id="c-cdl"></div></div>` : ''}
+  <div><button class="go" data-act="go" data-v="signals">Смотреть сигналы</button></div></section>
+  <div class="tiles"><button data-act="rate">${ic('star')}Рейтинг</button><button data-act="go" data-v="stats">${ic('stats')}Аналитика</button><button data-act="go" data-v="plans">${ic('plans')}Тарифы</button></div>
+  ${best ? `<h2>Лучшая стратегия за 30 дней</h2><div class="box lit"><p class="mut">${pname(best.k, best.f)}, сделки с ${day(l[0][0])} по ${day(l.at(-1)[0])}. Пример: депозит $1 000, риск 1% на сделку.</p>
+  <p class="big ${cls(end - 1000)}">${sg(end - 1000, x => usd(x, 0))}</p><div class="ch" id="c-home"></div></div>
+  <dl class="kpi" style="margin-top:12px"><div><dt>Итог</dt><dd class="${cls(best.sum)}">${R(best.sum)}</dd></div><div><dt>Сделок</dt><dd>${best.n}</dd></div><div><dt>В плюс</dt><dd>${num(best.rate * 100, 0)}%</dd></div><div><dt>Просадка</dt><dd>${best.dd ? '−' : ''}${num(best.dd, 1)} R</dd></div></dl>
   <p class="mut"><small>Это расчёт по прошлым сигналам, а не доход на реальном счёте. Стратегия выбрана как лучшая уже по итогам, у других результат ниже, есть и убыточные: они в <button class="link" data-act="rate">рейтинге</button>. ${best.f ? 'Фильтр подобран на этих же сделках. ' : ''}Комиссии не вычтены. Прошлый результат не обещает будущего.</small></p>
-  <h2>Последние сделки этой стратегии</h2><ul class="list">${past.map(s => `<li><div><b>${DIR[s.dir]} ETH от ${num(s.entry)}</b><small>Закрыта ${when(s.closed)}</small></div><b class="${cls(s[key])}">${R(s[key])}</b></li>`).join('')}</ul>` : '<div class="note">За последние 30 дней закрытых сделок мало, статистика появится позже.</div>'}
-  <h2>Как это работает</h2><ol class="how"><li><b>Задаёте риск</b><span>Например, 50 USDT или 1% депозита на сделку.</span></li><li><b>Выбираете стратегии</b><span>В рейтинге видны итог, просадка и число сделок каждой.</span></li><li><b>Открываете сделку</b><span>Сами одной кнопкой или автоматически. Пока это демо-счёт без настоящих денег.</span></li></ol>
-  <div class="row cta"><button class="go" data-act="go" data-v="signals">Перейти к сигналам</button><button data-act="go" data-v="plans">Тарифы</button></div>
+  <h2>Последние сделки этой стратегии</h2><ul class="list">${past.map(s => `<li><div><b>${DIR[s.dir]} ETH от ${num(s.entry)}</b><small>Закрыта ${when(s.closed)}</small></div>${pill(s[key])}</li>`).join('')}</ul>` : '<div class="note" style="margin-top:20px">За последние 30 дней закрытых сделок мало, статистика появится позже.</div>'}
+  <h2>С чего начать</h2><div class="box" style="gap:0;padding-block:4px">${step(1, 'go', 'profile', 'Задайте риск', 'Например, 50 USDT или 1% депозита на сделку')}${step(2, 'rate', '', 'Выберите стратегии', 'В рейтинге видны итог, просадка и число сделок')}${step(3, 'go', 'signals', 'Откройте сделку', 'Пока на демо-счёте, без настоящих денег')}</div>
   <p class="mut" style="margin-top:20px"><small>Сигналы не являются советом покупать или продавать.</small></p>`;
 }
 function vPlans() {
   const need = 67000, v = volume(), k = Math.min(1, v / need);
   return `<p class="mut">Цены ещё не назначены, оплаты нет. Включайте любой тариф, чтобы проверить его.</p>
-  <div class="grid">${PLANS.map(([id, n, d, f]) => `<article class="box ${S.plan === id ? 'zone' : ''}"><h3>${n}</h3><p class="mut">${d}</p><ul style="margin:0;padding-left:20px">${f.map(x => `<li>${x}</li>`).join('')}</ul><button class="${S.plan === id ? '' : 'go'}" data-act="plan" data-v="${id}" ${S.plan === id ? 'disabled' : ''}>${S.plan === id ? 'Ваш тариф' : 'Включить для проверки'}</button></article>`).join('')}</div>
-  <h2>Скидка 20% за торговлю</h2><div class="box"><p>Откройте счёт на бирже по нашей ссылке и наторгуйте нужный объём за месяц. Следующий месяц подписки будет дешевле на 20%.</p><div class="bar"><i style="width:${k * 100}%"></i></div><div class="row"><span>${usd(v, 0)} из ${usd(need, 0)}</span><b>${k < 1 ? 'Осталось ' + usd(need - v, 0) : 'Скидка получена'}</b></div><small>Сейчас считается объём демо-счёта. Порог предварительный.</small></div>
-  <h2>Пригласить друга</h2><div class="box"><p>Друг получает 10% скидки на первый платёж, вы получаете 20% от его платежей в течение года.</p><div class="row"><b style="font-size:24px">VOLNA-DEMO</b><button data-act="copy" data-v="VOLNA-DEMO">Скопировать код</button></div><dl class="lv"><div><dt>Приглашено</dt><dd>0</dd></div><div><dt>Оплатили</dt><dd>0</dd></div><div><dt>Начислено</dt><dd>$0</dd></div></dl><small>Код пока для примера, проценты предварительные.</small></div>`;
+  <div class="grid">${PLANS.map(([id, n, d, f]) => `<article class="box ${S.plan === id ? 'zone' : ''}"><h3>${n}</h3><p class="mut">${d}</p><ul class="ok">${f.map(x => `<li>${x}</li>`).join('')}</ul><button class="${S.plan === id ? '' : 'go'}" data-act="plan" data-v="${id}" ${S.plan === id ? 'disabled' : ''}>${S.plan === id ? 'Ваш тариф' : 'Включить для проверки'}</button></article>`).join('')}</div>
+  ${hd('gift', 'Скидка 20% за торговлю')}<div class="box"><p>Откройте счёт на бирже по нашей ссылке и наторгуйте нужный объём за месяц. Следующий месяц подписки будет дешевле на 20%.</p><div class="bar"><i style="width:${k * 100}%"></i></div><div class="row"><span>${usd(v, 0)} из ${usd(need, 0)}</span><b>${k < 1 ? 'Осталось ' + usd(need - v, 0) : 'Скидка получена'}</b></div><small>Сейчас считается объём демо-счёта. Порог предварительный.</small></div>
+  ${hd('profile', 'Пригласить друга')}<div class="box"><p>Друг получает 10% скидки на первый платёж, вы получаете 20% от его платежей в течение года.</p><div class="row"><b style="font-size:24px">VOLNA-DEMO</b><button data-act="copy" data-v="VOLNA-DEMO">Скопировать код</button></div><dl class="lv"><div><dt>Приглашено</dt><dd>0</dd></div><div><dt>Оплатили</dt><dd>0</dd></div><div><dt>Начислено</dt><dd>$0</dd></div></dl><small>Код пока для примера, проценты предварительные.</small></div>`;
 }
 function sum(s, o, c) {          // сколько задействовать, чтобы стоп стоил ровно заданный риск
   if (o || c === 'late') return '';
@@ -267,22 +286,22 @@ function vProfile() {
 }
 function vSettings() {
   const s = S.set, rl = s.rmode === 'usd' ? s.riskUsd : balance() * s.risk / 100, perm = APK ? APK.perm() : self.Notification ? Notification.permission : 'none';
-  return `<h2 style="margin-top:0">Риск на сделку</h2>${seg('rmode', s.rmode, [['pct', 'Процент депозита'], ['usd', 'Сумма в USDT']])}
+  return `${hd('shield', 'Риск на сделку', 1)}${seg('rmode', s.rmode, [['pct', 'Процент депозита'], ['usd', 'Сумма в USDT']])}
   <div class="ctl">${s.rmode === 'usd' ? `<label>Убыток на сделку, USDT<input type="number" id="s-riskUsd" data-set="riskUsd" min="1" value="${s.riskUsd}"></label>` : `<label>Риск, %<input type="number" id="s-risk" data-set="risk" min="0.1" max="10" step="0.1" value="${s.risk}"></label>`}</div>
   <p class="mut">Если сработает стоп, потеря составит ${s.rmode === 'usd' ? num(rl, 2) + ' USDT в каждой сделке' : usd(rl)}, это ${num(rl / balance() * 100, 2)} R. 1 R равен 1% депозита. Для каждого сигнала приложение само считает сумму сделки по расстоянию до стопа. Комиссия биржи сюда не входит: у каждой биржи и у каждого счёта она своя.</p>
-  <h2>Стратегии и выход</h2><p>В торговле: ${picked().map(p => pname(...p)).join('; ') || 'ничего не выбрано'}.</p><button data-act="rate" style="margin-bottom:16px">Выбрать из рейтинга</button><div class="ctl"><label>Как фиксировать прибыль<select id="s-exit" data-set="exit">${opts([['v1', 'Две цели: 25% и 75%'], ['v2', 'Три цели: 25%, 25% и 50%']], s.exit)}</select></label></div>
-  <h2>Автоматическая торговля</h2>${S.plan === 'auto' ? `<ul class="list"><li><label for="s-auto" style="font-size:16px;color:inherit">Открывать позиции без моего участия</label><input type="checkbox" id="s-auto" data-set="auto" ${s.auto ? 'checked' : ''}></li></ul><div class="ctl" style="margin-top:12px"><label>Сделок одновременно, не больше<input type="number" id="s-max" data-set="max" min="1" max="20" value="${s.max}"></label></div>` : '<div class="note">Доступна на автоматическом тарифе. <button data-act="go" data-v="plans">Посмотреть тарифы</button></div>'}
-  <h2>Биржа</h2><div class="grid">${EX.map(([n, t]) => `<div class="box"><div class="row n"><div><h3>${n}</h3><small>${t}</small></div><button data-act="ex" data-v="${n}">${S.ex === n ? 'Выбрана' : 'Подключить'}</button></div></div>`).join('')}</div>
-  <h2>Уведомления</h2><p class="mut">${perm === 'granted' ? 'Разрешены на этом устройстве.' : perm === 'denied' ? 'Запрещены в настройках браузера.' : 'Пока показываются только внутри приложения.'} Когда приложение полностью закрыто, они не приходят: для этого нужен сервер.</p>${perm === 'default' ? '<button data-act="perm">Разрешить уведомления</button>' : ''}
+  ${hd('star', 'Стратегии и выход')}<p>В торговле: ${picked().map(p => pname(...p)).join('; ') || 'ничего не выбрано'}.</p><button data-act="rate" style="margin-bottom:16px">Выбрать из рейтинга</button><div class="ctl"><label>Как фиксировать прибыль<select id="s-exit" data-set="exit">${opts([['v1', 'Две цели: 25% и 75%'], ['v2', 'Три цели: 25%, 25% и 50%']], s.exit)}</select></label></div>
+  ${hd('auto', 'Автоматическая торговля')}${S.plan === 'auto' ? `<ul class="list"><li><label for="s-auto" style="font-size:16px;color:inherit">Открывать позиции без моего участия</label><input type="checkbox" id="s-auto" data-set="auto" ${s.auto ? 'checked' : ''}></li></ul><div class="ctl" style="margin-top:12px"><label>Сделок одновременно, не больше<input type="number" id="s-max" data-set="max" min="1" max="20" value="${s.max}"></label></div>` : '<div class="note">Доступна на автоматическом тарифе. <button data-act="go" data-v="plans">Посмотреть тарифы</button></div>'}
+  ${hd('bank', 'Биржа')}<div class="grid">${EX.map(([n, t]) => `<div class="box"><div class="row n"><div><h3>${n}</h3><small>${t}</small></div><button data-act="ex" data-v="${n}">${S.ex === n ? 'Выбрана' : 'Подключить'}</button></div></div>`).join('')}</div>
+  ${hd('bell', 'Уведомления')}<p class="mut">${perm === 'granted' ? 'Разрешены на этом устройстве.' : perm === 'denied' ? 'Запрещены в настройках браузера.' : 'Пока показываются только внутри приложения.'} Когда приложение полностью закрыто, они не приходят: для этого нужен сервер.</p>${perm === 'default' ? '<button data-act="perm">Разрешить уведомления</button>' : ''}
   <ul class="list">${Object.entries(NOTIF).map(([k, n]) => `<li><label for="n-${k}" style="font-size:16px;color:inherit">${n}</label><input type="checkbox" id="n-${k}" data-notif="${k}" ${S.notif[k] ? 'checked' : ''}></li>`).join('')}</ul>
-  ${APK ? '' : `<h2>Установить на телефон</h2><div class="grid"><div class="box"><h3>Android: файлом</h3><p>Скачайте файл, откройте его и разрешите установку, если телефон спросит.</p><a class="btn go" href="volna.apk" download>Скачать файл</a></div><div class="box"><h3>Android: через браузер</h3><p>${installer ? 'Нажмите кнопку и подтвердите установку.' : 'В меню Chrome (три точки) выберите «Установить приложение».'}</p>${installer ? '<button class="go" data-act="install">Установить</button>' : ''}</div><div class="box"><h3>iPhone</h3><p>В Safari нажмите «Поделиться», затем «На экран Домой».</p></div></div>`}`;
+  ${APK ? '' : `${hd('phone', 'Установить на телефон')}<div class="grid"><div class="box"><h3>Android: файлом</h3><p>Скачайте файл, откройте его и разрешите установку, если телефон спросит.</p><a class="btn go" href="volna.apk" download>Скачать файл</a></div><div class="box"><h3>Android: через браузер</h3><p>${installer ? 'Нажмите кнопку и подтвердите установку.' : 'В меню Chrome (три точки) выберите «Установить приложение».'}</p>${installer ? '<button class="go" data-act="install">Установить</button>' : ''}</div><div class="box"><h3>iPhone</h3><p>В Safari нажмите «Поделиться», затем «На экран Домой».</p></div></div>`}`;
 }
 
 /* ---------- окна ---------- */
 function wave(s) {               // схема сигнала: пятёрка волн и уровни
   const W = Math.min(520, innerWidth - 32), H = 250, t = tg(s), px = s.test ? s.px : price, ys = [...s.five.map(p => p[1]), s.stop, s.entry, ...t, px], lo = Math.min(...ys), hi = Math.max(...ys);
   const y = v => 14 + (hi - v) / (hi - lo) * (H - 28), t0 = s.five[0][0], t1 = s.five.at(-1)[0], x = v => 14 + (v - t0) / (t1 - t0) * (W * .52), pts = s.five.map(p => [x(p[0]), y(p[1])]), up = s.dir === 'long' ? 1 : -1;
-  let lab = [[s.entry, 'Вход', 'var(--act)'], [s.stop, 'Стоп', 'var(--dn)'], ...t.map((v, i) => [v, 'Цель ' + (i + 1), 'var(--up)'])].map(l => [...l, y(l[0])]).sort((a, b) => a[3] - b[3]); lab.forEach((l, i) => { l[4] = Math.max(l[3], i ? lab[i - 1][4] + 16 : 0); });
+  let lab = [[s.entry, 'Вход', 'var(--mut)'], [s.stop, 'Стоп', 'var(--dn)'], ...t.map((v, i) => [v, 'Цель ' + (i + 1), 'var(--up)'])].map(l => [...l, y(l[0])]).sort((a, b) => a[3] - b[3]); lab.forEach((l, i) => { l[4] = Math.max(l[3], i ? lab[i - 1][4] + 16 : 0); });
   return `<div class="ch" style="padding:0"><svg viewBox="0 0 ${W} ${H}" style="height:${H}px" role="img" aria-label="Волны сигнала и уровни">${lab.map(l => `<line x1="14" x2="${W - 118}" y1="${l[3]}" y2="${l[3]}" stroke="${l[2]}" stroke-dasharray="5 4"/><text x="${W - 112}" y="${l[4] + 4}">${l[1]}: ${num(l[0], 0)}</text>`).join('')}
   <polyline points="${pts.map(p => p.join()).join(' ')} ${W * .52 + 60},${y(px)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>${pts.slice(1).map((p, i) => `<text x="${p[0]}" y="${p[1] + ((i % 2 ? 1 : -1) * up > 0 ? 17 : -8)}" text-anchor="middle">${i + 1}</text>`).join('')}<circle cx="${W * .52 + 60}" cy="${y(px)}" r="5" fill="var(--brand)" stroke="var(--bg)" stroke-width="2"/></svg></div>`;
 }
@@ -306,7 +325,7 @@ function plot(box, pts, fmt, band) {
   const X = v => L + (v - x0) / (x1 - x0) * (W - L - 12), Y = v => T + (hi - v) / (hi - lo) * (H - T - B), line = pts.map(p => X(p.x) + ',' + Y(p.y)).join(' ');
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График">${[0, 1, 2, 3].map(i => { const v = lo + (hi - lo) * (i + .5) / 4; return `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${num(v, 0)}</text>`; }).join('')}
   <text x="${L}" y="${H - 4}">${fmt(x0)}</text><text x="${W}" y="${H - 4}" text-anchor="end">${fmt(x1)}</text>${band ? `<polygon points="${pts.map(p => X(p.x) + ',' + Y(p.hi)).join(' ')} ${[...pts].reverse().map(p => X(p.x) + ',' + Y(p.lo)).join(' ')}" fill="var(--act)" opacity=".16"/>` : ''}
-  <polyline points="${line}" fill="none" stroke="var(--act)" stroke-width="2" stroke-linejoin="round"/><g class="cur" visibility="hidden"><line y1="${T}" y2="${H - B}" stroke="var(--mut)"/><circle r="5" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/></g></svg><div class="tip" hidden></div>`;
+  ${band ? "" : `<polygon points="${X(x0)},${H - B} ${line} ${X(x1)},${H - B}" fill="var(--act)" opacity=".14"/>`}<polyline points="${line}" fill="none" stroke="var(--act)" stroke-width="2" stroke-linejoin="round"/><g class="cur" visibility="hidden"><line y1="${T}" y2="${H - B}" stroke="var(--mut)"/><circle r="5" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/></g></svg><div class="tip" hidden></div>`;
   hover(box, e => { const i = pts.reduce((b, p, k) => Math.abs(X(p.x) - e) < Math.abs(X(pts[b].x) - e) ? k : b, 0), p = pts[i], g = $('.cur', box); g.setAttribute('visibility', 'visible'); g.firstChild.setAttribute('x1', X(p.x)); g.firstChild.setAttribute('x2', X(p.x)); g.lastChild.setAttribute('cx', X(p.x)); g.lastChild.setAttribute('cy', Y(p.y)); return [X(p.x), band ? `${fmt(p.x)}: ${usd(p.lo, 0)} – ${usd(p.hi, 0)}, средний ${usd(p.mid, 0)}` : `${p.t}: ${usd(p.y)}`]; });
 }
 function hover(box, f) {
@@ -319,7 +338,7 @@ function bars(box, l) {
   hover(box, e => { const i = Math.max(0, Math.min(l.length - 1, Math.floor((e - L) / w))); return [L + w * (i + .5), l[i][0] + ': ' + R(l[i][1])]; });
 }
 function charts() {
-  if (tab() === 'home' && homeData) return plot($('#c-home'), homeData, day);
+  if (tab() === 'home' && homeData) { trade(); return plot($('#c-home'), homeData, day); }
   if (tab() !== 'stats' || !chartData) return; plot($('#c-eq'), chartData.eq, day); bars($('#c-day'), chartData.days);
   if (chartData.fc) plot($('#c-fc'), chartData.fc.points.map(p => ({ x: p.day, y: p.mid, ...p })), d => num(d, 0) + '-й день', true);
 }
@@ -328,7 +347,7 @@ function charts() {
 function paint(soft) {
   if (!ready) return; const t = tab(), f = document.activeElement;
   if (soft && f && $('#main').contains(f) && /INPUT|SELECT/.test(f.tagName)) return;
-  $('#nav').innerHTML = TABS.map(([k, n]) => `<a href="#${k}" ${k === t ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg>${n}</a>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, n]) => `<a href="#${k}" ${k === t ? 'aria-current="page"' : ''}>${svg(k)}${n}</a>`).join('');
   const id = f && f.id, act = f && f.dataset && f.dataset.act, v = f && f.dataset && f.dataset.v;
   $('#main').innerHTML = { home: vHome, signals: vSignals, trades: vTrades, stats: vStats, profile: vProfile }[t]();
   $('#dot').hidden = !S.unread; charts();
