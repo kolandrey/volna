@@ -146,7 +146,7 @@ async function catchUp() {        // что было с ценой, пока п�
 }
 
 /* ---------- экраны ---------- */
-const ICON = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', signals: 'M3 16l5-6 4 4 8-9M15 5h5v5', trades: 'M4 7h13l-3-3M20 17H7l3 3', stats: 'M5 20V11M12 20V4M19 20v-6', plans: 'M3 6h18v12H3zM3 10h18', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6', star: 'M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.200L3 9.600l6.3-.8z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', auto: 'M13 3L5 14h6l-1 7 8-11h-6z', bank: 'M4 9l8-5 8 5zM6 9v8M10 9v8M14 9v8M18 9v8M4 20h16', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', phone: 'M7 3h10v18H7zM11 18h2', gift: 'M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9c-5 0-5-6-2-5 1.5.5 2 3 2 5zM12 9c5 0 5-6 2-5-1.5.5-2 3-2 5z', next: 'M9 5l7 7-7 7' };
+const ICON = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', signals: 'M3 16l5-6 4 4 8-9M15 5h5v5', trades: 'M4 7h13l-3-3M20 17H7l3 3', stats: 'M5 20V11M12 20V4M19 20v-6', plans: 'M3 6h18v12H3zM3 10h18', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6', star: 'M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.200L3 9.600l6.3-.8z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', auto: 'M13 3L5 14h6l-1 7 8-11h-6z', bank: 'M4 9l8-5 8 5zM6 9v8M10 9v8M14 9v8M18 9v8M4 20h16', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', phone: 'M7 3h10v18H7zM11 18h2', gift: 'M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9c-5 0-5-6-2-5 1.5.5 2 3 2 5zM12 9c5 0 5-6 2-5-1.5.5-2 3-2 5z', next: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`, ic = k => `<span class="ic">${svg(k)}</span>`, hd = (k, t, first) => `<h2 class="hd"${first ? ' style="margin-top:0"' : ''}>${ic(k)}${t}</h2>`;
 const pill = (x, t = R(x)) => `<span class="pill ${cls(x)}">${t}</span>`;
 const TABS = [['home', 'Главная'], ['signals', 'Стратегии'], ['trades', 'Сделки'], ['stats', 'Аналитика'], ['profile', 'Профиль']];
@@ -242,23 +242,25 @@ function candleChart(box, s, k) {
   ${k.map((c, i) => { const g = c[4] >= c[1] ? '--up' : '--dn', t = Y(Math.max(c[1], c[4])); return `<g fill="var(${g})"><rect x="${X(i) - .6}" y="${Y(c[2])}" width="1.2" height="${Math.max(1, Y(c[3]) - Y(c[2]))}"/><rect x="${X(i) - bw / 2}" y="${t}" width="${bw}" height="${Math.max(1.5, Y(Math.min(c[1], c[4])) - t)}" rx="1"/></g>`; }).join('')}
   <circle cx="${X(e)}" cy="${Y(s.entry)}" r="9" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="0" y="${H - 4}" fill="var(--mut)">${when(k[0][0])}</text><text x="${W - P}" y="${H - 4}" text-anchor="end" fill="var(--mut)">${when(k.at(-1)[0])}</text></svg>`;
 }
-function vHome() {               // презентация: настоящая статистика лучшей стратегии за 30 дней
-  const best = M.rating(D.trades, S.set.exit, Date.now() - 30 * 864e5).good[0], col = S.set.exit === 'v1' ? 1 : 2;
-  const l = best ? (D.trades[best.k] || []).filter(t => t[0] >= Date.now() - 30 * 864e5 && (t[3] & best.f) === best.f).sort((x, y) => x[0] - y[0]) : [];
+let homeSel = '', homeOpen = false, homeDrawn = '';   // выбранная на главной стратегия «ключ:фильтр»; при запуске всегда лучшая
+function vHome() {               // презентация: настоящая статистика за 30 дней, по умолчанию лучшая стратегия рейтинга
+  const since = Date.now() - 30 * 864e5, top = M.rating(D.trades, S.set.exit, since).good.slice(0, 10), id = x => x.k + ':' + x.f;
+  const at = Math.max(0, top.findIndex(x => id(x) === homeSel)), best = top[at], col = S.set.exit === 'v1' ? 1 : 2, key = S.set.exit === 'v1' ? 'r1' : 'r2';
+  const l = best ? (D.trades[best.k] || []).filter(t => t[0] >= since && (t[3] & best.f) === best.f).sort((x, y) => x[0] - y[0]) : [];
   const eq = M.equity(l.map(t => t[col]), 1000, 1, true), end = eq.at(-1) || 1000;
   homeData = l.length ? [{ x: l[0][0] - 36e5, y: 1000, t: 'Старт' }, ...l.map((t, i) => ({ x: t[0], y: eq[i], t: when(t[0]) + ', ' + R(t[col]) }))] : [];
-  const past = best ? M.past(D.trades[best.k] || [], D.setups[best.k] || [], best.f).sort((x, y) => y.closed - x.closed).slice(0, 5) : [], key = S.set.exit === 'v1' ? 'r1' : 'r2';
-  const win = best && M.past(D.trades[best.k] || [], D.setups[best.k] || [], best.f).filter(s => s[key] > 0 && s.entered && s.closed >= Date.now() - 30 * 864e5).sort((x, y) => y[key] - x[key])[0]; homeWin = win || null;
+  const closed = best ? M.past(D.trades[best.k] || [], D.setups[best.k] || [], best.f) : [], past = [...closed].sort((x, y) => y.closed - x.closed).slice(0, 5);
+  const win = closed.filter(s => s[key] > 0 && s.entered && s.closed >= since).sort((x, y) => y[key] - x[key])[0]; homeWin = win || null;
   const step = (n, act, v, t, d) => `<button class="go-to" data-act="${act}" data-v="${v}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span>${svg('next')}</button>`;
-  return `<section class="hero"><div><h1>Знаете свой риск <span>ещё до входа</span></h1><p>Вход, стоп, цели и сумма сделки уже посчитаны.</p></div>
-  ${win && cdlBad !== win.key ? `<div class="box lit"><div class="row n"><h3>${DIR[win.dir]} ETH, ${day(win.entered)}</h3>${pill(win[key])}</div><small>Лучшая сделка стратегии ${no(best.k)} за 30 дней</small><div class="cdl" id="c-cdl"></div></div>` : ''}
-  <div><button class="go" data-act="go" data-v="signals">Смотреть стратегии</button></div></section>
+  const menu = `<div class="drop"><button class="go wide" data-act="menu" aria-expanded="${homeOpen}" aria-controls="top10">Стратегии${svg('down')}</button>${homeOpen ? `<div class="menu" id="top10"><small>10 лучших за 30 дней</small>${top.map((x, i) => `<button data-act="pickhome" data-v="${id(x)}" aria-pressed="${i === at}"><i>${i + 1}</i><span><b>${pname(x.k, x.f)}</b><small>Сделок ${x.n}, в плюс ${num(x.rate * 100, 0)}%</small></span>${pill(x.sum)}</button>`).join('')}</div>` : ''}</div>`;
+  return `<section class="hero"><div><h1>Динамика роста нашей торговли <span>с риском в 1%</span></h1><p>Вход, стоп, цели и сумма сделки уже посчитаны.</p></div>
+  ${best ? `<div class="box lit grow"><div class="row n"><h3>${pname(best.k, best.f)}</h3><span class="pill">${at ? at + 1 + '-е место' : 'Лучшая'}</span></div>
+  <div class="row n sumup"><b class="${cls(end - 1000)}">${sg((end / 1000 - 1) * 100, x => num(x, 1))}%</b><small>$1 000 → ${usd(end, 0)}<br>за ${Math.max(1, Math.round((l.at(-1)[0] - l[0][0]) / 864e5))} дн., риск 1%</small></div><div class="ch" id="c-home"></div></div><div>${menu}</div>` : '<div class="note">За последние 30 дней закрытых сделок мало, график появится позже.</div>'}</section>
+  ${best ? `<dl class="kpi"><div><dt>Итог</dt><dd class="${cls(best.sum)}">${R(best.sum)}</dd></div><div><dt>Сделок</dt><dd>${best.n}</dd></div><div><dt>В плюс</dt><dd>${num(best.rate * 100, 0)}%</dd></div><div><dt>Просадка</dt><dd>${best.dd ? '−' : ''}${num(best.dd, 1)} R</dd></div></dl>
+  <p class="mut"><small>Это расчёт по прошлым сигналам, а не доход на реальном счёте. Стратегии отобраны как лучшие уже по итогам, у остальных результат ниже, есть и убыточные. ${best.f ? 'Фильтр подобран на этих же сделках. ' : ''}Комиссии не вычтены. Прошлый результат не обещает будущего.</small></p>` : ''}
   <div class="tiles"><button data-act="rate">${ic('star')}Рейтинг</button><button data-act="go" data-v="stats">${ic('stats')}Аналитика</button><button data-act="go" data-v="plans">${ic('plans')}Тарифы</button></div>
-  ${best ? `<h2>Лучшая стратегия за 30 дней</h2><div class="box lit"><p class="mut">${pname(best.k, best.f)}, сделки с ${day(l[0][0])} по ${day(l.at(-1)[0])}. Пример: депозит $1 000, риск 1% на сделку.</p>
-  <p class="big ${cls(end - 1000)}">${sg(end - 1000, x => usd(x, 0))}</p><div class="ch" id="c-home"></div></div>
-  <dl class="kpi" style="margin-top:12px"><div><dt>Итог</dt><dd class="${cls(best.sum)}">${R(best.sum)}</dd></div><div><dt>Сделок</dt><dd>${best.n}</dd></div><div><dt>В плюс</dt><dd>${num(best.rate * 100, 0)}%</dd></div><div><dt>Просадка</dt><dd>${best.dd ? '−' : ''}${num(best.dd, 1)} R</dd></div></dl>
-  <p class="mut"><small>Это расчёт по прошлым сигналам, а не доход на реальном счёте. Стратегия выбрана как лучшая уже по итогам, у других результат ниже, есть и убыточные: они в <button class="link" data-act="rate">рейтинге</button>. ${best.f ? 'Фильтр подобран на этих же сделках. ' : ''}Комиссии не вычтены. Прошлый результат не обещает будущего.</small></p>
-  <h2>Последние сделки этой стратегии</h2><ul class="list">${past.map(s => `<li><div><b>${DIR[s.dir]} ETH от ${num(s.entry)}</b><small>Закрыта ${when(s.closed)}</small></div>${pill(s[key])}</li>`).join('')}</ul>` : '<div class="note" style="margin-top:20px">За последние 30 дней закрытых сделок мало, статистика появится позже.</div>'}
+  ${win && cdlBad !== win.key ? `<h2>Лучшая сделка за 30 дней</h2><div class="box"><div class="row n"><h3>${DIR[win.dir]} ETH, ${day(win.entered)}</h3>${pill(win[key])}</div><div class="cdl" id="c-cdl"></div></div>` : ''}
+  ${past.length ? `<h2>Последние сделки</h2><ul class="list">${past.map(s => `<li><div><b>${DIR[s.dir]} ETH от ${num(s.entry)}</b><small>Закрыта ${when(s.closed)}</small></div>${pill(s[key])}</li>`).join('')}</ul>` : ''}
   <h2>С чего начать</h2><div class="box" style="gap:0;padding-block:4px">${step(1, 'go', 'profile', 'Задайте риск', 'Например, 50 USDT или 1% депозита на сделку')}${step(2, 'rate', '', 'Выберите стратегии', 'В рейтинге видны итог, просадка и число сделок')}${step(3, 'go', 'signals', 'Откройте сделку', 'Пока на демо-счёте, без настоящих денег')}</div>
   <p class="mut" style="margin-top:20px"><small>Сигналы не являются советом покупать или продавать.</small></p>`;
 }
@@ -328,6 +330,17 @@ function plot(box, pts, fmt, band) {
   ${band ? "" : `<polygon points="${X(x0)},${H - B} ${line} ${X(x1)},${H - B}" fill="var(--act)" opacity=".14"/>`}<polyline points="${line}" fill="none" stroke="var(--act)" stroke-width="2" stroke-linejoin="round"/><g class="cur" visibility="hidden"><line y1="${T}" y2="${H - B}" stroke="var(--mut)"/><circle r="5" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/></g></svg><div class="tip" hidden></div>`;
   hover(box, e => { const i = pts.reduce((b, p, k) => Math.abs(X(p.x) - e) < Math.abs(X(pts[b].x) - e) ? k : b, 0), p = pts[i], g = $('.cur', box); g.setAttribute('visibility', 'visible'); g.firstChild.setAttribute('x1', X(p.x)); g.firstChild.setAttribute('x2', X(p.x)); g.lastChild.setAttribute('cx', X(p.x)); g.lastChild.setAttribute('cy', Y(p.y)); return [X(p.x), band ? `${fmt(p.x)}: ${usd(p.lo, 0)} – ${usd(p.hi, 0)}, средний ${usd(p.mid, 0)}` : `${p.t}: ${usd(p.y)}`]; });
 }
+function growth(box, pts) {      // рост депозита на главной: рисуется один раз при открытии или смене стратегии
+  if (!box || pts.length < 2) return; const W = box.clientWidth, H = 210, T = 26, B = 26, E = 10, x0 = pts[0].x, x1 = pts.at(-1).x, ys = pts.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), z = pts.at(-1), id = homeSel + z.x;
+  const X = v => E + (v - x0) / (x1 - x0) * (W - 2 * E), Y = v => T + (hi - v) / (hi - lo || 1) * (H - T - B - 10), d = 'M' + pts.map(p => X(p.x).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join('L'), c = z.y >= 1000 ? '--up' : '--dn', peak = pts.reduce((a, p) => p.y > a.y ? p : a), px = X(peak.x);
+  box.classList.toggle('draw', homeDrawn !== id); homeDrawn = id;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px;color:var(${c})" role="img" aria-label="Рост депозита с $1 000 до ${usd(z.y, 0)}"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".42"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+  <path class="fill" d="${d}L${X(x1)} ${H - B}L${X(x0)} ${H - B}Z" fill="url(#gr)"/><line x1="${E}" x2="${W - E}" y1="${Y(1000)}" y2="${Y(1000)}" stroke="var(--mut)" stroke-dasharray="3 6" opacity=".7"/>
+  <path class="ln" pathLength="1" d="${d}" fill="none" stroke="currentColor" stroke-width="9" opacity=".16" stroke-linejoin="round" stroke-linecap="round"/><path class="ln" pathLength="1" d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <g class="end"><text x="${Math.max(24, Math.min(W - 24, px))}" y="${Y(peak.y) - 11}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${usd(peak.y, 0)}</text><circle cx="${X(z.x)}" cy="${Y(z.y)}" r="10" fill="currentColor" opacity=".25"/><circle cx="${X(z.x)}" cy="${Y(z.y)}" r="5" fill="currentColor" stroke="var(--card)" stroke-width="2"/></g>
+  <text x="${E}" y="${H - 5}">${day(x0)}</text><text x="${W - E}" y="${H - 5}" text-anchor="end">${day(x1)}</text><g class="cur" visibility="hidden"><line y1="${T}" y2="${H - B}" stroke="var(--mut)"/><circle r="5" fill="var(--ink)"/></g></svg><div class="tip" hidden></div>`;
+  hover(box, e => { const p = pts.reduce((a, q) => Math.abs(X(q.x) - e) < Math.abs(X(a.x) - e) ? q : a), g = $('.cur', box); g.setAttribute('visibility', 'visible'); g.firstChild.setAttribute('x1', X(p.x)); g.firstChild.setAttribute('x2', X(p.x)); g.lastChild.setAttribute('cx', X(p.x)); g.lastChild.setAttribute('cy', Y(p.y)); return [X(p.x), `${p.t}: ${usd(p.y)}`]; });
+}
 function hover(box, f) {
   const svg = $('svg', box), tip = $('.tip', box); svg.onpointermove = svg.onpointerdown = e => { const [x, t] = f(e.clientX - svg.getBoundingClientRect().left); tip.hidden = false; tip.textContent = t; tip.style.left = Math.max(4, Math.min(box.clientWidth - tip.offsetWidth - 4, x + 12 - tip.offsetWidth / 2)) + 'px'; tip.style.top = '-14px'; };
   svg.onpointerleave = () => { tip.hidden = true; const g = $('.cur', box); if (g) g.setAttribute('visibility', 'hidden'); };
@@ -338,7 +351,7 @@ function bars(box, l) {
   hover(box, e => { const i = Math.max(0, Math.min(l.length - 1, Math.floor((e - L) / w))); return [L + w * (i + .5), l[i][0] + ': ' + R(l[i][1])]; });
 }
 function charts() {
-  if (tab() === 'home' && homeData) { trade(); return plot($('#c-home'), homeData, day); }
+  if (tab() === 'home' && homeData) { trade(); return growth($('#c-home'), homeData); }
   if (tab() !== 'stats' || !chartData) return; plot($('#c-eq'), chartData.eq, day); bars($('#c-day'), chartData.days);
   if (chartData.fc) plot($('#c-fc'), chartData.fc.points.map(p => ({ x: p.day, y: p.mid, ...p })), d => num(d, 0) + '-й день', true);
 }
@@ -354,6 +367,8 @@ function paint(soft) {
   const again = id && id !== 'main' && document.getElementById(id) || act && [...document.querySelectorAll('#main [data-act]')].find(e => e.dataset.act === act && e.dataset.v === v); if (again) again.focus({ preventScroll: true });
 }
 const ACT = {
+  menu: () => { homeOpen = !homeOpen; if (homeOpen) setTimeout(() => { const m = $('#top10'); if (m) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30); },
+  pickhome: v => { homeSel = v; homeOpen = false; setTimeout(() => { const g = $('.grow'); if (g) g.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30); },
   shut, go: v => { shut(); if (v === 'plans' || v === 'profile') { S.prof = v === 'plans' ? 'plans' : 'set'; v = 'profile'; } location.hash = v; scrollTo(0, 0); }, prof: v => { S.prof = v; if (location.hash === '#plans') history.replaceState(null, '', '#profile'); scrollTo(0, 0); },
   login: v => show(`<div class="row"><h2 style="margin:0">${v === 'google' ? 'Вход через Google' : 'Вход по почте'}</h2><button data-act="shut">Закрыть</button></div><p>Вход ещё не подключён, для него нужен сервер. Задуман такой путь:</p><ol>${(v === 'google' ? ['Нажать «Продолжить с Google»', 'Выбрать свой аккаунт в окне Google', 'Вернуться в приложение уже с аккаунтом'] : ['Ввести адрес почты', 'Получить письмо с кодом из шести цифр', 'Ввести код и войти, пароль придумывать не нужно']).map(x => `<li>${x}</li>`).join('')}</ol><p class="mut">Демо-сделки с этого устройства перенесутся в аккаунт.</p>`), sig: v => { S.sig = v; }, view: v => { S.a.view = v; }, per: v => { S.a.per = v; }, rper: v => { S.a.rper = v; }, rate: () => { S.sig = 'rate'; location.hash = 'signals'; }, days: v => { S.a.days = +v; }, rmode: v => { S.set.rmode = v; },
   sigopen: v => { const s = signals().find(x => x.key === v); if (s) sigSheet(s); },
@@ -370,7 +385,9 @@ const ACT = {
   feed: () => { S.unread = 0; show(`<div class="row"><h2 style="margin:0">Уведомления</h2><button data-act="shut">Закрыть</button></div><ul class="list">${S.feed.map(f => `<li><div>${esc(f.text)}<small>${when(f.t)}</small></div></li>`).join('') || '<li>Пока пусто.</li>'}</ul>`); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || !ready) return; ACT[b.dataset.act](b.dataset.v); save(); paint(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+const closeMenu = () => { if (homeOpen) { homeOpen = false; paint(); } };
+document.addEventListener('click', e => { if (homeOpen && !e.target.closest('.drop') && document.contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { shut(); closeMenu(); } });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset; if (!ready) return;
   const val = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.min(+t.max || 1e9, Math.max(+t.min || 0, +t.value || 0)) : t.value;
@@ -381,7 +398,7 @@ document.addEventListener('change', e => {
   save(); paint();
 });
 document.addEventListener('input', e => { const id = e.target.dataset.slide; if (!id) return; const o = S.orders.find(x => x.id === id), was = o.st + o.left + o.atBe; slide(o, +e.target.value); const l = document.getElementById('sp-' + id); if (l) l.textContent = num(o.simPx); if (was !== o.st + o.left + o.atBe) paint(); });
-addEventListener('hashchange', () => { paint(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { homeOpen = false; paint(); scrollTo(0, 0); });
 self.volnaPerm = () => paint();
 document.addEventListener('visibilitychange', () => { if (APK && ready && !document.hidden && tab() === 'profile') paint(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; paint(true); });
