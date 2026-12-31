@@ -1,5 +1,5 @@
 // Приложение открывается без сети; файлы и данные сначала берутся из сети.
-const C = 'volna-17', FILES = ['./', 'app.css', 'model.js', 'intro.js', 'app.js', 'data/snapshot.json', 'manifest.webmanifest', 'icon-192.png', 'mark.png'];
+const C = 'volna-18', FILES = ['./', 'app.css', 'model.js', 'intro.js', 'app.js', 'data/snapshot.json', 'manifest.webmanifest', 'icon-192.png', 'mark.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

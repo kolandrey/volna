@@ -50,3 +50,4 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--brand)}l
 @media(max-width:799px){.kpi div:last-child:nth-child(odd){grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #intro{position:fixed;inset:0;width:100%;height:100%;z-index:50;background:var(--bg);transition:opacity .35s;touch-action:manipulation}
+.note button{display:block;width:100%;max-width:340px;margin-top:12px}

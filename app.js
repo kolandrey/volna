@@ -149,7 +149,7 @@ async function catchUp() {        // что было с ценой, пока п�
 const ICON = { home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', signals: 'M3 16l5-6 4 4 8-9M15 5h5v5', trades: 'M4 7h13l-3-3M20 17H7l3 3', stats: 'M5 20V11M12 20V4M19 20v-6', plans: 'M3 6h18v12H3zM3 10h18', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6', star: 'M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.200L3 9.600l6.3-.8z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', auto: 'M13 3L5 14h6l-1 7 8-11h-6z', bank: 'M4 9l8-5 8 5zM6 9v8M10 9v8M14 9v8M18 9v8M4 20h16', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', phone: 'M7 3h10v18H7zM11 18h2', gift: 'M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9c-5 0-5-6-2-5 1.5.5 2 3 2 5zM12 9c5 0 5-6 2-5-1.5.5-2 3-2 5z', next: 'M9 5l7 7-7 7' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`, ic = k => `<span class="ic">${svg(k)}</span>`, hd = (k, t, first) => `<h2 class="hd"${first ? ' style="margin-top:0"' : ''}>${ic(k)}${t}</h2>`;
 const pill = (x, t = R(x)) => `<span class="pill ${cls(x)}">${t}</span>`;
-const TABS = [['home', 'Главная'], ['signals', 'Сигналы'], ['trades', 'Сделки'], ['stats', 'Аналитика'], ['profile', 'Профиль']];
+const TABS = [['home', 'Главная'], ['signals', 'Стратегии'], ['trades', 'Сделки'], ['stats', 'Аналитика'], ['profile', 'Профиль']];
 const tab = () => { const h = location.hash.slice(1); if (h === 'plans') { S.prof = 'plans'; return 'profile'; } return TABS.some(t => t[0] === h) ? h : 'home'; };
 const seg = (act, cur, items) => `<div class="seg">${items.map(([v, n]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${n}</button>`).join('')}</div>`;
 const levels = (s, t) => `<dl class="lv"><div><dt>Вход</dt><dd>${num(s.entry)}</dd></div><div><dt>Стоп-лосс</dt><dd class="dn">${num(s.stopNow || s.stop)}</dd></div><div><dt>Безубыток после</dt><dd>${num(s.be)}</dd></div>${t.map((x, i) => `<div><dt>Цель ${i + 1}</dt><dd class="up">${num(x)}</dd></div>`).join('')}</dl>`;
@@ -162,9 +162,9 @@ function vSignals() {
   const hm = new Map(); for (const [k, f] of picked()) for (const s of M.past(D.trades[k] || [], D.setups[k] || [], f)) { const id = [s.dir, s.entry.toFixed(2), s.stop.toFixed(2), s.closed].join(); if (hm.has(id)) hm.get(id).src.push(k); else hm.set(id, { ...s, src: [k] }); }
   const hist = [...hm.values()].sort((a, b) => b.closed - a.closed), key = S.set.exit === 'v1' ? 'r1' : 'r2';
   const rank = { limit: 0, market: 1, late: 2 }; list.sort((a, b) => rank[chance(a)] - rank[chance(b)] || b.seen - a.seen);
-  return `<h1>Сигналы</h1><p class="mut">${picked().length ? 'В торговле: ' + picked().map(p => pname(...p)).join('; ') + '.' : 'Ни одна стратегия не выбрана.'} ${S.plan === 'auto' ? S.set.auto ? 'Автоматическая торговля включена.' : 'Автоматическая торговля выключена.' : ''}</p>
+  return `<h1>Стратегии</h1><p class="mut">${picked().length ? 'В торговле: ' + picked().map(p => pname(...p)).join('; ') + '.' : 'Ни одна стратегия не выбрана.'} ${S.plan === 'auto' ? S.set.auto ? 'Автоматическая торговля включена.' : 'Автоматическая торговля выключена.' : ''}</p>
   ${offline()}${seg('sig', S.sig, [['now', 'Сейчас ' + list.length], ['hist', 'История ' + hist.length], ['rate', 'Рейтинг']])}
-  ${S.sig === 'rate' ? vRating() : cur ? `${open ? '' : '<div class="note">Сигналы есть, но цены входа видны на платном тарифе. <button class="go" data-act="go" data-v="plans">Выбрать тариф</button></div>'}
+  ${S.sig === 'rate' ? vRating() : cur ? `${open ? '' : '<div class="note">Цены входа, стопа и целей видны на платном тарифе. <button class="go" data-act="go" data-v="plans">Выбрать тариф</button></div>'}
   <div class="grid">${list.map(s => { const c = chance(s), o = ordered(s); return `<article class="box"><div class="row"><span class="dir ${s.dir === 'long' ? 'up' : 'dn'}">${DIR[s.dir]} ETH</span><small>${s.test ? 'Пробный' : when(s.seen)}</small></div>
     ${s.src ? `<small>${s.src.map(k => pname(k, S.set.picks[k])).join('; ')}${s.st === 'potential' && s.src.every(k => S.set.picks[k]) ? '. ' + ({ true: 'Фильтр сейчас пройден', false: 'Фильтр сейчас не пройден', null: 'Фильтр проверяется' })[pass(s, Date.now())] : ''}</small>` : ''}
     <p>${o ? 'Вы в этом сигнале' : c === 'limit' ? 'Ждём цену входа' : c === 'market' ? 'Цена рядом со входом' : 'Сделка идёт, вход прошёл'}</p>
@@ -191,7 +191,7 @@ function vTrades() {
     <small>${num(o.qty, 4)} ETH, риск на сделку ${num(M.inR(o, M.risked(o)), 2)} R (${usd(M.risked(o))})</small>${now(o)}${levels(o, o.targets)}
     ${o.test ? `<label>Двигайте цену: <b id="sp-${esc(o.id)}">${num(px)}</b><input type="range" id="sl-${esc(o.id)}" data-slide="${esc(o.id)}" min="${a}" max="${z}" step="0.01" value="${px}"></label>` : ''}
     <button data-act="exit" data-v="${esc(o.id)}">${o.st === 'pending' ? 'Снять ордер' : 'Закрыть позицию'}</button></article>`; }).join('')}</div>`
-    : `<div class="note">Открытых сделок нет. <button data-act="go" data-v="signals">Перейти к сигналам</button></div>`}
+    : `<div class="note">Открытых сделок нет. <button data-act="go" data-v="signals">Перейти к стратегиям</button></div>`}
   ${done.length ? `<h2>Завершённые</h2><ul class="list">${done.map(o => `<li><div><b>${DIR[o.dir]} от ${num(o.entry)}</b><small>${when(o.closedAt)}${o.st === 'closed' ? ', ' + R(M.inR(o, o.pnl)) : ''}, ${({ stop: 'стоп-лосс', be: 'безубыток', target: 'все цели', hand: 'закрыта вручную' })[o.why] || 'ордер снят'}</small></div>${o.st === 'cancelled' ? pill(0, 'без входа') : pill(o.pnl, sg(o.pnl, usd))}</li>`).join('')}</ul>` : ''}`;
 }
 function rows() {                // сделки для аналитики: [время, R, $]; 1 R = 1% депозита, поэтому риск уже внутри R
@@ -211,7 +211,7 @@ function vStats() {
   return `<h1>Аналитика</h1>${seg('view', a.view, [['strat', 'Стратегия'], ['me', 'Мой демо-счёт']])}
   ${seg('per', a.per, [['all', 'Всё время'], ['30', 'Месяц'], ['7', 'Неделя'], ['own', 'Свои даты']])}
   <div class="ctl">${a.per === 'own' ? `<label>С<input type="date" id="a-from" data-a="from" value="${esc(a.from)}"></label><label>По<input type="date" id="a-to" data-a="to" value="${esc(a.to)}"></label>` : ''}
-  ${me ? '' : `<label>Стратегия<select id="a-strat" data-set="strat">${opts(M.STRATEGIES.map(x => [x.k, x.no + ' ' + x.name]), S.set.strat)}</select></label><label>Фильтр<select id="a-filt" data-a="filt">${opts([[0, 'Все сделки'], [1, 'С фильтром RSI'], [2, 'С дивергенцией'], [3, 'RSI и дивергенция']], a.filt)}</select></label>
+  ${me ? '' : `<label>Стратегия<select id="a-strat" data-set="strat">${opts(M.STRATEGIES.map(x => [x.k, x.no + ': ' + x.name]), S.set.strat)}</select></label><label>Фильтр<select id="a-filt" data-a="filt">${opts([[0, 'Все сделки'], [1, 'С фильтром RSI'], [2, 'С дивергенцией'], [3, 'RSI и дивергенция']], a.filt)}</select></label>
   <label>Депозит, $<input type="number" id="a-dep" data-a="dep" min="1" value="${a.dep}"></label><label>Риск на сделку, %<input type="number" id="a-risk" data-a="risk" min="0.1" max="10" step="0.1" value="${a.risk}"></label>`}</div>
   <div class="row n tick"><input type="checkbox" id="a-comp" data-a="comp" ${a.comp ? 'checked' : ''}><label for="a-comp">Сложный процент: риск растёт вместе с депозитом</label></div>
   ${me ? '' : `<div class="row n tick"><input type="checkbox" id="a-fee" data-a="fees" ${a.fees ? 'checked' : ''}><label for="a-fee">Вычесть примерную комиссию: 0,01% за вход и за выход</label></div>`}
@@ -252,7 +252,7 @@ function vHome() {               // презентация: настоящая �
   const step = (n, act, v, t, d) => `<button class="go-to" data-act="${act}" data-v="${v}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span>${svg('next')}</button>`;
   return `<section class="hero"><div><h1>Знаете свой риск <span>ещё до входа</span></h1><p>Вход, стоп, цели и сумма сделки уже посчитаны.</p></div>
   ${win && cdlBad !== win.key ? `<div class="box lit"><div class="row n"><h3>${DIR[win.dir]} ETH, ${day(win.entered)}</h3>${pill(win[key])}</div><small>Лучшая сделка стратегии ${no(best.k)} за 30 дней</small><div class="cdl" id="c-cdl"></div></div>` : ''}
-  <div><button class="go" data-act="go" data-v="signals">Смотреть сигналы</button></div></section>
+  <div><button class="go" data-act="go" data-v="signals">Смотреть стратегии</button></div></section>
   <div class="tiles"><button data-act="rate">${ic('star')}Рейтинг</button><button data-act="go" data-v="stats">${ic('stats')}Аналитика</button><button data-act="go" data-v="plans">${ic('plans')}Тарифы</button></div>
   ${best ? `<h2>Лучшая стратегия за 30 дней</h2><div class="box lit"><p class="mut">${pname(best.k, best.f)}, сделки с ${day(l[0][0])} по ${day(l.at(-1)[0])}. Пример: депозит $1 000, риск 1% на сделку.</p>
   <p class="big ${cls(end - 1000)}">${sg(end - 1000, x => usd(x, 0))}</p><div class="ch" id="c-home"></div></div>
