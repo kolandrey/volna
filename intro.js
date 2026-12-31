@@ -3,7 +3,7 @@
   const G = '61,220,132', END = 3500, FADE = 350, clamp = x => Math.max(0, Math.min(1, x)), part = (t, a, b) => clamp((t - a) / (b - a));
   const out = x => 1 - (1 - x) ** 3, both = x => x < .5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2, back = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
   const WAVE = [[-.03, .76], [.13, .62], [.22, .69], [.41, .43], [.51, .52], [.63, .36], [.76, .53]], GOAL = .29, IN = 6;
-  const LOGO = [[3, 18], [7, 12], [9.5, 15], [14, 7], [16.5, 11], [21, 4]];
+  const mark = new Image(); mark.src = 'mark.png';
   const line = [];
   for (let i = 0; i < IN; i++) for (let k = 0; k < 40; k++) { const u = k / 40, [a, b] = WAVE[i], [c, d] = WAVE[i + 1]; line.push([a + (c - a) * u, b + (d - b) * (1 - Math.cos(Math.PI * u)) / 2]); }
   line.push(WAVE[IN]); const up = []; for (let k = 1; k <= 60; k++) { const u = k / 60; up.push([.76 + .13 * u, .53 - .75 * u ** 2.2]); }
@@ -38,12 +38,10 @@
       c.beginPath(); c.moveTo(cx, H * 1.05); c.lineTo(cx, y); beam(3, a); glow(cx, y, 90, .8 * a);
     }
     if (t > 2360) {                                   // вспышка и логотип
-      const p = part(t, 2360, 3000), s = back(part(t, 2360, 2680)), R = 58; glow(cx, cy, 90 + 190 * out(p), .5 - .3 * p);
+      const p = part(t, 2360, 3000), s = back(part(t, 2360, 2680)); glow(cx, cy, 90 + 190 * out(p), .5 - .3 * p);
       c.lineWidth = 2.5; c.strokeStyle = `rgba(${G},${.8 * (1 - p)})`; c.beginPath(); c.arc(cx, cy, 40 + Math.max(W, H) * .55 * out(p), 0, 7); c.stroke();
-      c.save(); c.translate(cx, cy); c.scale(s, s); c.fillStyle = 'rgb(' + G + ')'; c.beginPath(); c.roundRect ? c.roundRect(-R, -R, 2 * R, 2 * R, 30) : c.rect(-R, -R, 2 * R, 2 * R); c.fill();
-      const k = R * 1.5 / 24, q = both(part(t, 2500, 2920)) * (LOGO.length - 1), n = Math.floor(q); c.beginPath(); LOGO.forEach(([x, y], i) => { if (i > n) return; const X = (x - 12) * k, Y = (y - 11) * k; i ? c.lineTo(X, Y) : c.moveTo(X, Y); if (i === n && LOGO[i + 1]) { const u = q - n, [a, b] = LOGO[i + 1]; c.lineTo(X + (a - x) * k * u, Y + (b - y) * k * u); } });
-      c.lineWidth = 9; c.strokeStyle = '#04140b'; if (q > 0) c.stroke(); c.restore();
-      const f = out(part(t, 2560, 2900)), g = out(part(t, 2720, 3050)); c.globalAlpha = f; text('Волна', cx, cy + 108 + 14 * (1 - f), 44, '#f3f7f4'); c.globalAlpha = g; text('Риск известен до входа', cx, cy + 152 + 10 * (1 - g), 17, '#98a69f', 500); c.globalAlpha = 1;
+      if (mark.complete && mark.width) { const w = 190 * s, h = w * mark.height / mark.width; c.drawImage(mark, cx - w / 2, cy - h / 2, w, h); }
+      const f = out(part(t, 2560, 2900)), g = out(part(t, 2720, 3050)); c.globalAlpha = f; text('AlphaTake', cx, cy + 118 + 14 * (1 - f), 44, '#f3f7f4'); c.globalAlpha = g; text('Риск известен до входа', cx, cy + 160 + 10 * (1 - g), 17, '#98a69f', 500); c.globalAlpha = 1;
     }
   }
 

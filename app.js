@@ -98,7 +98,7 @@ function note(type, text) {
   S.feed.unshift({ t: Date.now(), type, text }); S.feed.length = Math.min(S.feed.length, 60); S.unread++; $('#dot').hidden = false;
   if (!S.notif[type]) return; toast(text);
   if (APK) { APK.show(text); return; }
-  try { if (self.Notification && Notification.permission === 'granted') navigator.serviceWorker.ready.then(r => r.showNotification('Волна', { body: text, icon: 'icon-192.png' })).catch(() => {}); } catch {}
+  try { if (self.Notification && Notification.permission === 'granted') navigator.serviceWorker.ready.then(r => r.showNotification('AlphaTake', { body: text, icon: 'icon-192.png' })).catch(() => {}); } catch {}
 }
 let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3500); }
 
@@ -267,7 +267,7 @@ function vPlans() {
   return `<p class="mut">Цены ещё не назначены, оплаты нет. Включайте любой тариф, чтобы проверить его.</p>
   <div class="grid">${PLANS.map(([id, n, d, f]) => `<article class="box ${S.plan === id ? 'zone' : ''}"><h3>${n}</h3><p class="mut">${d}</p><ul class="ok">${f.map(x => `<li>${x}</li>`).join('')}</ul><button class="${S.plan === id ? '' : 'go'}" data-act="plan" data-v="${id}" ${S.plan === id ? 'disabled' : ''}>${S.plan === id ? 'Ваш тариф' : 'Включить для проверки'}</button></article>`).join('')}</div>
   ${hd('gift', 'Скидка 20% за торговлю')}<div class="box"><p>Откройте счёт на бирже по нашей ссылке и наторгуйте нужный объём за месяц. Следующий месяц подписки будет дешевле на 20%.</p><div class="bar"><i style="width:${k * 100}%"></i></div><div class="row"><span>${usd(v, 0)} из ${usd(need, 0)}</span><b>${k < 1 ? 'Осталось ' + usd(need - v, 0) : 'Скидка получена'}</b></div><small>Сейчас считается объём демо-счёта. Порог предварительный.</small></div>
-  ${hd('profile', 'Пригласить друга')}<div class="box"><p>Друг получает 10% скидки на первый платёж, вы получаете 20% от его платежей в течение года.</p><div class="row"><b style="font-size:24px">VOLNA-DEMO</b><button data-act="copy" data-v="VOLNA-DEMO">Скопировать код</button></div><dl class="lv"><div><dt>Приглашено</dt><dd>0</dd></div><div><dt>Оплатили</dt><dd>0</dd></div><div><dt>Начислено</dt><dd>$0</dd></div></dl><small>Код пока для примера, проценты предварительные.</small></div>`;
+  ${hd('profile', 'Пригласить друга')}<div class="box"><p>Друг получает 10% скидки на первый платёж, вы получаете 20% от его платежей в течение года.</p><div class="row"><b style="font-size:24px">ALPHA-DEMO</b><button data-act="copy" data-v="ALPHA-DEMO">Скопировать код</button></div><dl class="lv"><div><dt>Приглашено</dt><dd>0</dd></div><div><dt>Оплатили</dt><dd>0</dd></div><div><dt>Начислено</dt><dd>$0</dd></div></dl><small>Код пока для примера, проценты предварительные.</small></div>`;
 }
 function sum(s, o, c) {          // сколько задействовать, чтобы стоп стоил ровно заданный риск
   if (o || c === 'late') return '';
@@ -294,7 +294,7 @@ function vSettings() {
   ${hd('bank', 'Биржа')}<div class="grid">${EX.map(([n, t]) => `<div class="box"><div class="row n"><div><h3>${n}</h3><small>${t}</small></div><button data-act="ex" data-v="${n}">${S.ex === n ? 'Выбрана' : 'Подключить'}</button></div></div>`).join('')}</div>
   ${hd('bell', 'Уведомления')}<p class="mut">${perm === 'granted' ? 'Разрешены на этом устройстве.' : perm === 'denied' ? 'Запрещены в настройках браузера.' : 'Пока показываются только внутри приложения.'} Когда приложение полностью закрыто, они не приходят: для этого нужен сервер.</p>${perm === 'default' ? '<button data-act="perm">Разрешить уведомления</button>' : ''}
   <ul class="list">${Object.entries(NOTIF).map(([k, n]) => `<li><label for="n-${k}" style="font-size:16px;color:inherit">${n}</label><input type="checkbox" id="n-${k}" data-notif="${k}" ${S.notif[k] ? 'checked' : ''}></li>`).join('')}</ul>
-  ${APK ? '' : `${hd('phone', 'Установить на телефон')}<div class="grid"><div class="box"><h3>Android: файлом</h3><p>Скачайте файл, откройте его и разрешите установку, если телефон спросит.</p><a class="btn go" href="volna.apk" download>Скачать файл</a></div><div class="box"><h3>Android: через браузер</h3><p>${installer ? 'Нажмите кнопку и подтвердите установку.' : 'В меню Chrome (три точки) выберите «Установить приложение».'}</p>${installer ? '<button class="go" data-act="install">Установить</button>' : ''}</div><div class="box"><h3>iPhone</h3><p>В Safari нажмите «Поделиться», затем «На экран Домой».</p></div></div>`}`;
+  ${APK ? '' : `${hd('phone', 'Установить на телефон')}<div class="grid"><div class="box"><h3>Android: файлом</h3><p>Скачайте файл, откройте его и разрешите установку, если телефон спросит.</p><a class="btn go" href="volna.apk" download="AlphaTake.apk">Скачать файл</a></div><div class="box"><h3>Android: через браузер</h3><p>${installer ? 'Нажмите кнопку и подтвердите установку.' : 'В меню Chrome (три точки) выберите «Установить приложение».'}</p>${installer ? '<button class="go" data-act="install">Установить</button>' : ''}</div><div class="box"><h3>iPhone</h3><p>В Safari нажмите «Поделиться», затем «На экран Домой».</p></div></div>`}`;
 }
 
 /* ---------- окна ---------- */
