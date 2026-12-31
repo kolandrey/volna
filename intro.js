@@ -3,7 +3,7 @@
   const G = '61,220,132', END = 3500, FADE = 350, clamp = x => Math.max(0, Math.min(1, x)), part = (t, a, b) => clamp((t - a) / (b - a));
   const out = x => 1 - (1 - x) ** 3, both = x => x < .5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2, back = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
   const WAVE = [[-.03, .76], [.13, .62], [.22, .69], [.41, .43], [.51, .52], [.63, .36], [.76, .53]], GOAL = .29, IN = 6;
-  const mark = new Image(); mark.src = 'mark.png?v=16';
+  const mark = new Image(); mark.src = 'mark.png?v=17';
   const line = [];
   for (let i = 0; i < IN; i++) for (let k = 0; k < 40; k++) { const u = k / 40, [a, b] = WAVE[i], [c, d] = WAVE[i + 1]; line.push([a + (c - a) * u, b + (d - b) * (1 - Math.cos(Math.PI * u)) / 2]); }
   line.push(WAVE[IN]); const up = []; for (let k = 1; k <= 60; k++) { const u = k / 60; up.push([.76 + .13 * u, .53 - .75 * u ** 2.2]); }
@@ -41,7 +41,7 @@
       const p = part(t, 2360, 3000), s = back(part(t, 2360, 2680)); glow(cx, cy, 90 + 190 * out(p), .5 - .3 * p);
       c.lineWidth = 2.5; c.strokeStyle = `rgba(${G},${.8 * (1 - p)})`; c.beginPath(); c.arc(cx, cy, 40 + Math.max(W, H) * .55 * out(p), 0, 7); c.stroke();
       if (mark.complete && mark.width) { const w = 190 * s, h = w * mark.height / mark.width; c.drawImage(mark, cx - w / 2, cy - h / 2, w, h); }
-      const f = out(part(t, 2560, 2900)), g = out(part(t, 2720, 3050)); c.globalAlpha = f; text('AlphaTake', cx, cy + 118 + 14 * (1 - f), 44, '#f3f7f4'); c.globalAlpha = g; text('Риск известен до входа', cx, cy + 160 + 10 * (1 - g), 17, '#98a69f', 500); c.globalAlpha = 1;
+      const f = out(part(t, 2560, 2900)); c.globalAlpha = f; text('AlphaTake', cx, cy + 118 + 14 * (1 - f), 44, '#f3f7f4'); c.globalAlpha = 1;
     }
   }
 
