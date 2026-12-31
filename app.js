@@ -386,7 +386,11 @@ self.volnaPerm = () => paint();
 document.addEventListener('visibilitychange', () => { if (APK && ready && !document.hidden && tab() === 'profile') paint(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; paint(true); });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(charts, 150); });
-if ('serviceWorker' in navigator) try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
+if ('serviceWorker' in navigator) try {   // вышла новая версия: сразу после запуска перезагрузиться, позже — когда приложение свернут
+  const t0 = Date.now(); let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } const go = () => { try { sessionStorage.removeItem('intro'); } catch {} location.reload(); }; if (Date.now() - t0 < 15000 && $('#sheet').hidden) go(); else document.addEventListener('visibilitychange', () => { if (document.hidden) go(); }, { once: true }); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+} catch {}
 
 (async () => {
   try { D = await get('data/snapshot.json'); } catch { $('#main').innerHTML = '<h1>Не удалось загрузить сигналы</h1><p>Проверьте интернет и откройте приложение ещё раз.</p>'; return; }
