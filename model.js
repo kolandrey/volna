@@ -5,13 +5,27 @@
   const MIN_RISK = 0.003;      // сделки со стопом ближе 0,3 % не берём (правило владельца)
   const FEE = 0.0001;          // комиссия биржи за сторону, условная; только для галочки в аналитике
   const SHARES = { v1: [0.25, 0.75], v2: [0.25, 0.25, 0.5] };
+  // Десять стратегий владельца. need — внутреннее условие входа (сумма отметок flags); на экранах его не показываем.
   const STRATEGIES = [
-    ['c1', 'Alpha #1', 'Слом волны C'], ['c2', 'Alpha #2', 'Слом волны C и откат 5-3-5'],
-    ['c3', 'Alpha #3', 'Лимитка на 0,618'], ['c4', 'Alpha #4', 'Пробитие наклонки и тест'],
-    ['c5', 'Alpha #5', 'Лимитка на 0,618, только импульс'], ['c6', 'Alpha #6', 'Пробой наклонки'],
-    ['c7', 'Alpha #7', 'Тест волны 1'], ['c8', 'Alpha #8', 'Лимитка на 0,5'], ['c9', 'Alpha #9', 'Лимитка на 0,786']
-  ].map(([k, no, name]) => ({ k, no, name }));
-  const FILTERS = ['все сделки', 'с фильтром RSI', 'с дивергенцией', 'RSI и дивергенция'];   // номер = отметки: 1 RSI, 2 дивергенция
+    ['s1', 'Лимитка на 0,618', 1], ['s2', 'Лимитка на 0,618', 3], ['s3', 'Лимитка на 0,5', 1], ['s4', 'Лимитка на 0,618, только импульс', 1], ['s5', 'Пробой наклонки', 1],
+    ['s6', 'Лимитка на 0,618', 0], ['s7', 'Лимитка на 0,5', 3], ['s8', 'Пробой наклонки', 0], ['s9', 'Лимитка на 0,5', 2], ['s10', 'Лимитка на 0,618', 2]
+  ].map(([k, name, need]) => ({ k, no: 'Alpha #' + k.slice(1), name, need }));
+  // Переход со старых ключей «стратегия:настройка» на новые.
+  const OLD = { 'c3:1': 's1', 'c3:3': 's2', 'c8:1': 's3', 'c5:1': 's4', 'c6:1': 's5', 'c3:0': 's6', 'c8:3': 's7', 'c6:0': 's8', 'c8:2': 's9', 'c3:2': 's10' };
+  function migrate(S) {
+    const isOld = k => /^(c\d|lab)$/.test(k), picks = S.set.picks, a = S.a || {};
+    if (![...Object.keys(picks), S.set.strat].some(isOld) && !('filt' in a)) return S;
+    const family = k => Object.keys(OLD).filter(o => o.startsWith(k + ':')).map(o => OLD[o]);
+    for (const o of S.orders) {       // та же сделка под новым ключом, чтобы не открыть её второй раз
+      o.ids = [...new Set((o.ids || []).flatMap(i => { const j = i.indexOf(':'), k = i.slice(0, j); return j > 0 && isOld(k) ? family(k).map(n => n + i.slice(j)) : [i]; }))];
+      if (!o.ids.length) o.ids = [o.key];
+      if (o.src) o.src = [...new Set(o.src.map(k => isOld(k) ? OLD[k + ':' + (picks[k] || 0)] || k : k))];
+    }
+    S.set.picks = Object.fromEntries(Object.entries(picks).map(([k, f]) => isOld(k) ? OLD[k + ':' + (+f || 0)] : k).filter(Boolean).map(k => [k, 1]));
+    if (isOld(S.set.strat)) S.set.strat = OLD[S.set.strat + ':' + (a.filt || 0)] || 's1';
+    delete a.filt; S.known = {};
+    return S;
+  }
   const time = s => Date.parse(s.replace(' ', 'T') + ':00+01:00');   // время графика UTC+1
 
   function compact(raw) {
@@ -33,15 +47,13 @@
     }
     return out;
   }
-  // Сделки для статистики: [время закрытия, R вар.1, R вар.2, отметки: 1 = RSI, 2 = дивергенция]
+  // Сделки для статистики: [время закрытия, R вар.1, R вар.2]; сайт отдаёт только сделки, подошедшие под условия стратегии
   function ratingTrades(html) {
     const i = html.indexOf('var D='); if (i < 0) return null;
     const j = html.indexOf('};', i); if (j < 0) return null;
     const d = JSON.parse(html.slice(i + 6, j + 1)), out = {};
-    for (const s of d.S) {
-      const k = s.k === 'claude' ? 'c1' : s.k; out[k] = s.t || [];
-      if (!STRATEGIES.some(x => x.k === k)) STRATEGIES.push({ k, no: s.w.replace('Claude ', '').replace(/^№\s*/, 'Alpha #'), name: s.n });   // новая стратегия сайта
-    }
+    for (const s of d.S) { const x = STRATEGIES.find(y => y.k === s.k); if (x) { out[s.k] = s.t || []; if (s.n) x.name = s.n; } }
+    if (!Object.keys(out).length) return null;
     return out;
   }
 
@@ -51,11 +63,11 @@
     const pool = {}; for (const s of setups) if (s.closed) (pool[s.closed] = pool[s.closed] || []).push(s);
     return trades.map(t => {
       const l = pool[t[0]] || [], i = l.findIndex(s => Math.abs(s.r1 - t[1]) < 0.001), s = i < 0 ? null : l.splice(i, 1)[0], f = s ? feeR(s) : null;
-      return [t[0], t[1], t[2], t[3], f];
+      return [t[0], t[1], t[2], 0, f];
     });
   }
 
-  // Фильтры рейтинга, те же правила, что в build.py сайта (filters). Свечи: [время открытия, hi, lo, close], по возрастанию.
+  // Условия входа, те же правила, что в build.py сайта (filters). Свечи: [время открытия, hi, lo, close], по возрастанию.
   function rsi(k, n) {
     const out = new Map(); let up = 0, dn = 0;
     for (let i = 1; i < k.length; i++) {
@@ -79,21 +91,21 @@
     return (sg > 0 ? v > 45 : v < 55 ? 1 : 0) * 1 + (div ? 2 : 0);
   }
 
-  // «Рейтинг»: каждая стратегия с каждым фильтром, от лучшей к худшей; меньше MIN_N сделок — отдельно.
+  // «Рейтинг»: от лучшей к худшей; меньше MIN_N сделок — отдельно.
   const MIN_N = 5;
   function rating(trades, exit, from = 0) {
     const all = [];
-    for (const s of STRATEGIES) for (let f = 0; f < 4; f++) {
-      const l = (trades[s.k] || []).filter(t => t[0] >= from && (t[3] & f) === f).sort((a, b) => a[0] - b[0]);
-      if (l.length) all.push({ k: s.k, f, ...stats(l.map(t => exit === 'v1' ? t[1] : t[2])) });
+    for (const s of STRATEGIES) {
+      const l = (trades[s.k] || []).filter(t => t[0] >= from).sort((a, b) => a[0] - b[0]);
+      if (l.length) all.push({ k: s.k, ...stats(l.map(t => exit === 'v1' ? t[1] : t[2])) });
     }
     all.sort((a, b) => b.sum - a.sum);
     return { good: all.filter(x => x.n >= MIN_N), few: all.filter(x => x.n < MIN_N) };
   }
-  // Закрытые сигналы стратегии, прошедшие фильтр.
-  function past(trades, setups, f) {
+  // Закрытые сигналы стратегии.
+  function past(trades, setups) {
     const pool = setups.filter(s => s.closed);
-    return trades.map(t => { const i = pool.findIndex(s => s.closed === t[0] && Math.abs(s.r1 - t[1]) < 0.001), s = i < 0 ? null : pool.splice(i, 1)[0]; return s && (t[3] & f) === f ? s : null; }).filter(Boolean);
+    return trades.map(t => { const i = pool.findIndex(s => s.closed === t[0] && Math.abs(s.r1 - t[1]) < 0.001); return i < 0 ? null : pool.splice(i, 1)[0]; }).filter(Boolean);
   }
 
   const sign = p => p.dir === 'long' ? 1 : -1;
@@ -172,5 +184,5 @@
     }
     return { n, days, points: cols.map((a, i) => { a.sort((x, y) => x - y); const q = f => a[Math.floor(f * (a.length - 1))]; return { day: days * i / marks, lo: q(.1), mid: q(.5), hi: q(.9) }; }), lossShare: cols[marks].filter(x => x < dep).length / runs };
   }
-  return { STRATEGIES, FILTERS, SHARES, FEE, rsi, flags, rating, past, compact, ratingTrades, withFees, size, order, step, close, floating, risked, atRisk, inR, stats, equity, forecast, sign };
+  return { STRATEGIES, migrate, SHARES, FEE, rsi, flags, rating, past, compact, ratingTrades, withFees, size, order, step, close, floating, risked, atRisk, inR, stats, equity, forecast, sign };
 });
