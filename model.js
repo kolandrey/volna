@@ -41,7 +41,7 @@
         key: r.key, dir: r.dir, st: r.status, entry: p.entry, stop: p.stop, targets: p.targets,
         end: (f.v || f.end) ? time((f.v || f.end)[0]) : null, be: p.breakeven_at || (f.v && f.v[1]), seen: r.first_seen,
         five: ['start', 'i', 'ii', 'iii', 'iv', 'v'].map(k => f[k] && [time(f[k][0]), f[k][1]]).filter(Boolean),
-        entered: sim.entry_t || null, closed: sim.closed || null, atBe: !!sim.be, hits: (sim.hits || []).map(h => h[0]),
+        entered: sim.entry_t || null, closed: sim.closed || null, atBe: !!sim.be, hits: (sim.hits || []).map(h => h[0]), ev: sim.hits || [],
         r1: sim.v1 ? sim.v1.R : null, r2: sim.v2 ? sim.v2.R : null
       });
     }
@@ -63,7 +63,7 @@
     const pool = {}; for (const s of setups) if (s.closed) (pool[s.closed] = pool[s.closed] || []).push(s);
     return trades.map(t => {
       const l = pool[t[0]] || [], i = l.findIndex(s => Math.abs(s.r1 - t[1]) < 0.001), s = i < 0 ? null : l.splice(i, 1)[0], f = s ? feeR(s) : null;
-      return [t[0], t[1], t[2], 0, f];
+      return [t[0], t[1], t[2], 0, f, s];
     });
   }
 
@@ -106,6 +106,16 @@
   function past(trades, setups) {
     const pool = setups.filter(s => s.closed);
     return trades.map(t => { const i = pool.findIndex(s => s.closed === t[0] && Math.abs(s.r1 - t[1]) < 0.001); return i < 0 ? null : pool.splice(i, 1)[0]; }).filter(Boolean);
+  }
+
+  // Ход закрытой сделки при выбранном выходе: что, когда, по какой цене, какая доля закрыта и сколько это R.
+  function story(s, exit) {
+    const sh = SHARES[exit], d = sign(s), gap = Math.abs(s.entry - s.stop), out = []; let left = 1, n = 0;
+    for (const [name, t, px] of s.ev || []) {
+      if (left <= 1e-6) break; const target = name.startsWith('цель'), part = target ? Math.min(left, sh[n]) : left;
+      out.push({ kind: target ? 'target' : name === 'стоп' ? 'stop' : 'be', i: target ? n++ : -1, t, px, part, r: part * (px - s.entry) * d / gap }); left = +(left - part).toFixed(6);
+    }
+    return out;
   }
 
   const sign = p => p.dir === 'long' ? 1 : -1;
@@ -184,5 +194,5 @@
     }
     return { n, days, points: cols.map((a, i) => { a.sort((x, y) => x - y); const q = f => a[Math.floor(f * (a.length - 1))]; return { day: days * i / marks, lo: q(.1), mid: q(.5), hi: q(.9) }; }), lossShare: cols[marks].filter(x => x < dep).length / runs };
   }
-  return { STRATEGIES, migrate, SHARES, FEE, rsi, flags, rating, past, compact, ratingTrades, withFees, size, order, step, close, floating, risked, atRisk, inR, stats, equity, forecast, sign };
+  return { STRATEGIES, migrate, SHARES, FEE, rsi, flags, rating, past, story, compact, ratingTrades, withFees, size, order, step, close, floating, risked, atRisk, inR, stats, equity, forecast, sign };
 });

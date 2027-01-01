@@ -195,19 +195,20 @@ function vTrades() {
   ${done.length ? `<h2>Завершённые</h2><ul class="list">${done.map(o => `<li><div><b>${DIR[o.dir]} от ${num(o.entry)}</b><small>${when(o.closedAt)}${o.st === 'closed' ? ', ' + R(M.inR(o, o.pnl)) : ''}, ${({ stop: 'стоп-лосс', be: 'безубыток', target: 'все цели', hand: 'закрыта вручную' })[o.why] || 'ордер снят'}</small></div>${o.st === 'cancelled' ? pill(0, 'без входа') : pill(o.pnl, sg(o.pnl, usd))}</li>`).join('')}</ul>` : ''}`;
 }
 function rows() {                // сделки для аналитики: [время, R, $]; 1 R = 1% депозита, поэтому риск уже внутри R
-  const a = S.a; let l = a.view === 'me' ? S.orders.filter(o => o.st === 'closed').map(o => [o.closedAt, M.inR(o, o.pnl), o.pnl])
-    : M.withFees(D.trades[S.set.strat] || [], D.setups[S.set.strat] || []).map(t => [t[0], ((S.set.exit === 'v1' ? t[1] : t[2]) - (a.fees ? t[4] || 0 : 0)) * a.risk]);
+  const a = S.a; let l = a.view === 'me' ? S.orders.filter(o => o.st === 'closed').map(o => [o.closedAt, M.inR(o, o.pnl), o.pnl, o])
+    : M.withFees(D.trades[S.set.strat] || [], D.setups[S.set.strat] || []).map(t => [t[0], ((S.set.exit === 'v1' ? t[1] : t[2]) - (a.fees ? t[4] || 0 : 0)) * a.risk, 0, t[5]]);
   let from = 0, to = Infinity; if (a.per === '30' || a.per === '7') from = Date.now() - a.per * 864e5;
   if (a.per === 'own') { if (a.from) from = new Date(a.from + 'T00:00').getTime(); if (a.to) to = new Date(a.to + 'T23:59:59').getTime(); }
   return l.filter(t => t[0] >= from && t[0] <= to).sort((x, y) => x[0] - y[0]);
 }
-let chartData = null;
+let chartData = null, deals = null, dealsOpen = false, dealNow = null;
 function vStats() {
   const a = S.a, me = a.view === 'me', l = rows(), rs = l.map(t => t[1]), s = M.stats(rs, !me && a.fees ? 0.07 * a.risk : 0.001), dep = me ? S.start : a.dep;
   const eq = me ? l.reduce((o, t) => (o.push((o.at(-1) ?? S.start) + t[2]), o), []) : M.equity(rs, a.dep, 1, a.comp), end = eq.at(-1) ?? dep;
   const span = l.length ? Math.max(1, (l.at(-1)[0] - l[0][0]) / 864e5) : 1, fdep = me ? balance() : a.dep, fc = M.forecast(rs, l.length / span, a.days, fdep, 1, a.comp), last = fc && fc.points.at(-1);
   const days = {}; l.forEach(t => { const k = day(t[0]); days[k] = (days[k] || 0) + t[1]; });
   chartData = { eq: l.length ? [{ x: l[0][0] - 36e5, y: dep, t: 'Старт' }, ...l.map((t, i) => ({ x: t[0], y: eq[i], t: when(t[0]) + ', ' + R(t[1]) }))] : [], days: Object.entries(days), fc };
+  deals = { l, eq, dep, me };
   return `<h1>Аналитика</h1>${seg('view', a.view, [['strat', 'Стратегия'], ['me', 'Мой демо-счёт']])}
   ${seg('per', a.per, [['all', 'Всё время'], ['30', 'Месяц'], ['7', 'Неделя'], ['own', 'Свои даты']])}
   <div class="ctl">${a.per === 'own' ? `<label>С<input type="date" id="a-from" data-a="from" value="${esc(a.from)}"></label><label>По<input type="date" id="a-to" data-a="to" value="${esc(a.to)}"></label>` : ''}
@@ -221,7 +222,7 @@ function vStats() {
   <h2>Прогноз</h2>${seg('days', a.days, [[30, '1 месяц'], [90, '3 месяца'], [180, '6 месяцев']])}
   ${fc ? `<dl class="kpi"><div><dt>Плохой исход</dt><dd>${usd(last.lo, 0)}</dd></div><div><dt>Средний исход</dt><dd>${usd(last.mid, 0)}</dd></div><div><dt>Хороший исход</dt><dd>${usd(last.hi, 0)}</dd></div></dl><div class="ch" id="c-fc"></div>
   <div class="note warn">Это не обещание дохода. Расчёт повторяет прошлые сделки в случайном порядке, а истории всего ${num(span, 0)} дн. и ${s.n} сделок. ${me ? '' : 'Стратегия к тому же отобрана по этим же сделкам. '}В минусе заканчивают ${num(fc.lossShare * 100, 0)}% вариантов. Комиссии биржи ${!me && a.fees ? 'учтены примерно' : 'не вычтены'}, фандинг не учтён.</div>` : '<div class="note">Для прогноза нужно хотя бы пять закрытых сделок.</div>'}
-  <details><summary>Все сделки таблицей</summary><div class="scroll"><table><thead><tr><th>Закрыта</th><th>Результат</th><th>Депозит</th></tr></thead><tbody>${l.map((t, i) => `<tr><td>${when(t[0])}</td><td>${R(t[1])}</td><td>${usd(eq[i])}</td></tr>`).reverse().join('')}</tbody></table></div></details>`
+  <details id="deals" ${dealsOpen ? 'open' : ''}><summary>Все сделки таблицей</summary><p class="mut">Нажмите на сделку, чтобы увидеть её график и расчёт.</p><div class="scroll"><table class="deals"><thead><tr><th>Закрыта</th><th>Результат</th><th>Депозит</th><th></th></tr></thead><tbody>${l.map((t, i) => `<tr ${t[3] ? `data-act="deal" data-v="${i}"` : ''}><td>${t[3] ? `<button data-act="deal" data-v="${i}">${when(t[0])}</button>` : when(t[0])}</td><td class="${cls(t[1])}">${R(t[1])}</td><td>${usd(eq[i])}</td><td>${t[3] ? svg('next') : ''}</td></tr>`).reverse().join('')}</tbody></table></div></details>`
   : `<div class="note">${me ? 'На демо-счёте пока нет закрытых сделок.' : 'За этот период закрытых сделок нет.'}</div>`}`;
 }
 const opts = (l, cur) => l.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -315,6 +316,53 @@ function sigSheet(s) {
   ${can ? `<h2>Расчёт позиции</h2><div class="scroll"><table><tbody>${[['Сумма сделки', usd(z.notional)], ['Количество', num(z.qty, 4) + ' ETH'], ['На стопе', '<span class="dn">−' + usd(z.loss) + ' (' + num(z.r, 2) + ' R)</span>'], ['На всех целях', '<span class="up">+' + usd(z.win) + ' (' + num(z.win / z.unit, 2) + ' R)</span>']].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</tbody></table></div><p class="mut"><small>Без комиссии биржи: у каждой биржи и у каждого счёта она своя.</small></p>${z.error ? `<div class="note warn" style="margin-top:12px">${z.error} <button data-act="go" data-v="profile">Изменить риск</button></div>` : ''}
   <button class="go wide" style="margin-top:16px" data-act="buy" data-v="${esc(s.key)}" ${z.error ? 'disabled' : ''}>Открыть позицию на демо-счёте</button>` : o ? '<p style="margin-top:16px">Этот сигнал уже есть в ваших сделках.</p>' : ''}`);
 }
+/* ---------- разбор закрытой сделки ---------- */
+function dealSheet(i) {
+  const { l, eq, dep, me } = deals, row = l[i], s = row && row[3]; if (!s) return;
+  const a = S.a, k = me ? 1 : a.risk, gap = Math.abs(s.entry - s.stop), d = M.sign(s), before = i ? eq[i - 1] : dep, after = eq[i];
+  const base = me || a.comp ? before : dep, loss = me ? M.risked(s) : base * a.risk / 100, qty = me ? s.qty : loss / gap, inR = me ? M.inR(s, loss) : a.risk;
+  const t = me ? s.targets : tg(s), ev = me ? [] : M.story(s, S.set.exit), set = me ? (s.ids || []).map(id => { const j = id.indexOf(':'); return (D.setups[id.slice(0, j)] || []).find(x => x.key === id.slice(j + 1)); }).find(Boolean) : s;
+  if (me) {                      // время каждой цели демо-счёт не хранит, только их число
+    const sh = M.SHARES[s.exit] || M.SHARES.v1; let left = 1;
+    for (let n = 0; n < s.next; n++) { ev.push({ kind: 'target', i: n, t: 0, px: t[n], part: sh[n], r: sh[n] * (t[n] - s.entry) * d / gap }); left -= sh[n]; }
+    if (left > 1e-6) ev.push({ kind: s.why, i: -1, t: s.closedAt, px: s.why === 'hand' ? 0 : s.stopNow, part: left, r: M.inR(s, s.pnl) / inR - ev.reduce((x, e) => x + e.r, 0) }); else ev.at(-1).t = s.closedAt;
+  }
+  const entered = me ? s.opened : s.entered, end = ev.length ? ev.at(-1).t : row[0], won = new Set(ev.filter(e => e.kind === 'target').map(e => e.i)), fee = !me && a.fees ? 2 * M.FEE * s.entry * qty : 0;
+  dealNow = { id: (me ? 'me' : S.set.strat) + s.key + entered, s, t, ev, entered, end, five: set ? set.five : [], test: !!s.test, from: set && set.five.length ? Math.min(set.five[0][0], entered) : entered };
+  const li = (n, sub, p = '') => `<li><div><b>${n}</b><small>${sub}</small></div>${p}</li>`, pct = x => num(x * 100, 0) + '%', NAME = { stop: 'Сработал стоп-лосс', be: 'Закрыта в безубыток', hand: 'Закрыта вручную' };
+  const lv = (n, v, c, sub) => `<div><dt>${n}</dt><dd class="${c}">${num(v)}</dd><small>${sub}</small></div>`;
+  show(`<div class="row n"><div><h2 style="margin:0" class="${s.dir === 'long' ? 'up' : 'dn'}">${DIR[s.dir]} ETH</h2><small>${me ? 'Демо-счёт' : no(S.set.strat)}, ${when(entered)} – ${when(end)}</small></div><button data-act="shut">Закрыть</button></div>
+  <div class="row n sumup" style="margin:14px 0"><b class="${cls(row[1])}">${R(row[1])}</b><small>${sg(after - before, usd)}<br>${ev.length ? won.size ? 'Взято целей: ' + won.size + ' из ' + t.length : 'Целей не достигла' : ''}</small></div>
+  <div class="cdl deal" id="c-deal"><p class="mut">${s.test ? 'Пробная сделка: цену двигали вы, графика биржи для неё нет.' : 'Загружаем график…'}</p></div>
+  <dl class="lv">${lv('Вход', s.entry, '', when(entered))}${lv('Стоп-лосс', s.stop, 'dn', num(gap / s.entry * 100, 2) + '% от входа')}${lv('Безубыток после', s.be, '', s.atBe ? 'стоп перенесён' : 'не дошла')}${t.map((v, n) => lv('Цель ' + (n + 1), v, 'up', R((v - s.entry) * d / gap * inR) + (won.has(n) ? ', взята' : ', не взята'))).join('')}</dl>
+  <h2>Как шла сделка</h2><ul class="list">${li('Вход по ' + num(s.entry), when(entered))}${s.atBe ? li('Стоп перенесён на вход', 'Когда цена прошла ' + num(s.be)) : ''}${ev.map(e => li(e.kind === 'target' ? `Цель ${e.i + 1} взята: ${num(e.px)}` : NAME[e.kind] + (e.px ? ': ' + num(e.px) : ''), (e.t ? when(e.t) + ', закрыто ' : 'Закрыто ') + pct(e.part) + ' позиции', pill(e.r * inR))).join('')}</ul>
+  <h2>Расчёт позиции</h2><div class="scroll"><table><tbody>${[['Депозит до сделки', usd(before)], ['Риск на стопе', usd(loss) + ' (' + num(inR, 2) + ' R)'], ['Количество', num(qty, 4) + ' ETH'], ['Сумма сделки', usd(qty * s.entry)], ...(fee ? [['Комиссия примерно', '−' + usd(fee)]] : []), ['Результат', `<span class="${cls(after - before)}">${sg(after - before, usd)}</span>`], ['Депозит после сделки', usd(after)]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</tbody></table></div>
+  ${!me && row[0] - end > 6e4 ? `<p class="mut" style="margin-top:12px"><small>В таблице у этой сделки стоит ${when(row[0])}: до этого времени сайт следил за ценой для других целей.</small></p>` : ''}<p class="mut" style="margin-top:12px"><small>${me ? '' : 'Расчёт по прошлому сигналу. '}${fee ? '' : 'Без комиссии биржи.'}</small></p>`);
+  $('#card').scrollTop = 0; dealCandles();
+}
+const dealK = new Map();
+async function dealCandles() {
+  const x = dealNow; if (!x || x.test) return; let k = dealK.get(x.id);
+  if (!k) {
+    const span = (x.end - x.from) / 6e4, [bar, len] = [['1m', 1], ['3m', 3], ['5m', 5], ['15m', 15], ['30m', 30], ['1H', 60], ['2H', 120], ['4H', 240]].find(b => span / b[1] <= 76) || ['1D', 1440];
+    try { const j = await get(`${OKX}history-candles?instId=ETH-USDT&bar=${bar}&limit=${Math.min(100, Math.ceil(span / len) + 20)}&after=${Math.ceil(x.end + 10 * len * 6e4)}`); k = j.data.map(c => c.slice(0, 5).map(Number)).reverse(); if (k.length < 5) throw Error('candles'); dealK.set(x.id, k); } catch { k = null; }
+  }
+  const box = $('#c-deal'); if (!box || dealNow !== x || $('#sheet').hidden) return;
+  if (k) dealChart(box, x, k); else box.innerHTML = '<p class="mut">График не загрузился. Проверьте интернет.</p><button data-act="dealretry">Загрузить ещё раз</button>';
+}
+function dealChart(box, x, k) {  // свечи, волны, зоны риска и прибыли, вход и выходы
+  const { s, t, ev } = x, W = box.clientWidth, H = 340, P = 72, got = ev.filter(e => e.kind === 'target').length, hit = t.slice(0, Math.max(1, got)), all = [...k.flatMap(c => [c[2], c[3]]), s.entry, s.stop, ...hit], hi = Math.max(...all), lo = Math.min(...all), B = H - 46, len = k[1][0] - k[0][0];
+  const Y = v => 20 + (hi - v) / (hi - lo) * (B - 20), w = (W - P) / k.length, X = i => w * (i + .5), at = v => X(Math.max(0, Math.min(k.length - 1, Math.floor((v - k[0][0]) / len)))), bw = Math.max(1.6, w * .64), x0 = at(x.entered), x1 = Math.max(x0 + 4, at(x.end)), up = s.dir === 'long' ? 1 : -1, far = Y(hit.at(-1)), e = Y(s.entry), st = Y(s.stop);
+  const lab = [[s.entry, 'Вход', '--ink'], [s.stop, 'Стоп', '--dn'], ...hit.map((v, i) => [v, 'Цель ' + (i + 1), '--up'])].map(l => [...l, Y(l[0])]).sort((a, b) => a[3] - b[3]); lab.forEach((l, i) => { l[4] = Math.max(l[3], i ? lab[i - 1][4] + 34 : 14); });
+  for (let i = lab.length - 1, m = B + 4; i >= 0; i--, m -= 34) lab[i][4] = Math.min(lab[i][4], m);
+  const out = ev.filter(v => v.t && v.px);
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Свечи сделки: вход ${num(s.entry)}, стоп ${num(s.stop)}"><rect x="${x0}" width="${x1 - x0}" y="${Math.min(e, far)}" height="${Math.abs(far - e)}" fill="var(--up)" opacity=".13"/><rect x="${x0}" width="${x1 - x0}" y="${Math.min(e, st)}" height="${Math.abs(st - e)}" fill="var(--dn)" opacity=".16"/>
+  ${lab.map(l => `<line x1="0" x2="${W - P + 2}" y1="${l[3]}" y2="${l[3]}" stroke="var(${l[2]})" stroke-dasharray="4 5" opacity=".6"/><text x="${W - P + 8}" y="${l[4] - 2}" fill="var(${l[2]})">${l[1]}</text><text x="${W - P + 8}" y="${l[4] + 13}" fill="var(${l[2]})">${num(l[0])}</text>`).join('')}
+  ${k.map((c, i) => { const g = c[4] >= c[1] ? '--up' : '--dn', y = Y(Math.max(c[1], c[4])); return `<g fill="var(${g})"><rect x="${X(i) - .5}" y="${Y(c[2])}" width="1" height="${Math.max(1, Y(c[3]) - Y(c[2]))}"/><rect x="${X(i) - bw / 2}" y="${y}" width="${bw}" height="${Math.max(1.2, Y(Math.min(c[1], c[4])) - y)}"/></g>`; }).join('')}
+  ${x.five.length > 1 ? `<polyline points="${x.five.map(p => at(p[0]) + ',' + Y(p[1])).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.4" opacity=".75"/>${x.five.slice(1).map((p, i) => `<text x="${Math.max(5, at(p[0]))}" y="${Y(p[1]) + ((i % 2 ? 1 : -1) * up > 0 ? 16 : -7)}" text-anchor="middle" fill="var(--ink)">${i + 1}</text>`).join('')}` : ''}
+  <circle cx="${x0}" cy="${e}" r="6" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>${out.map(v => `<circle cx="${at(v.t)}" cy="${Y(v.px)}" r="6" fill="var(${v.kind === 'target' ? '--up' : v.kind === 'stop' ? '--dn' : '--mut'})" stroke="var(--bg)" stroke-width="2"/>`).join('')}
+  <text x="0" y="${H - 24}" fill="var(--mut)">${when(k[0][0])}</text><text x="${W - P}" y="${H - 24}" text-anchor="end" fill="var(--mut)">${when(k.at(-1)[0])}</text><text x="0" y="${H - 5}" fill="var(--mut)" style="font-weight:400">Белая точка: вход, остальные: выходы</text></svg>`;
+}
 function testSignal() {
   const e = price * .998, st = e * .99, L = (e - st) / .382, t = Date.now(), h = 36e5, at = f => st + L * f;
   return { key: 'test-' + t, dir: 'long', st: 'potential', entry: e, stop: st, targets: [e + L, e + L * 1.618, e + L * 2.618], be: at(1), seen: t, px: price, test: true, hits: [], atBe: false, five: [[t - 9 * h, st], [t - 7 * h, at(.35)], [t - 6 * h, at(.18)], [t - 4 * h, at(.78)], [t - 3 * h, at(.55)], [t - 2 * h, at(1)]] };
@@ -372,6 +420,7 @@ const ACT = {
   shut, go: v => { shut(); if (v === 'plans' || v === 'profile') { S.prof = v === 'plans' ? 'plans' : 'set'; v = 'profile'; } location.hash = v; scrollTo(0, 0); }, prof: v => { S.prof = v; if (location.hash === '#plans') history.replaceState(null, '', '#profile'); scrollTo(0, 0); },
   login: v => show(`<div class="row"><h2 style="margin:0">${v === 'google' ? 'Вход через Google' : 'Вход по почте'}</h2><button data-act="shut">Закрыть</button></div><p>Вход ещё не подключён, для него нужен сервер. Задуман такой путь:</p><ol>${(v === 'google' ? ['Нажать «Продолжить с Google»', 'Выбрать свой аккаунт в окне Google', 'Вернуться в приложение уже с аккаунтом'] : ['Ввести адрес почты', 'Получить письмо с кодом из шести цифр', 'Ввести код и войти, пароль придумывать не нужно']).map(x => `<li>${x}</li>`).join('')}</ol><p class="mut">Демо-сделки с этого устройства перенесутся в аккаунт.</p>`), sig: v => { S.sig = v; }, view: v => { S.a.view = v; }, per: v => { S.a.per = v; }, rper: v => { S.a.rper = v; }, rate: () => { S.sig = 'rate'; location.hash = 'signals'; }, days: v => { S.a.days = +v; }, rmode: v => { S.set.rmode = v; },
   sigopen: v => { const s = signals().find(x => x.key === v); if (s) sigSheet(s); },
+  deal: v => { dealSheet(+v); return false; }, dealretry: () => { dealCandles(); return false; },
   buy: v => { const s = signals().find(x => x.key === v), e = s ? place(s) : 'Сигнал уже не действует.'; if (e) return toast(e); shut(); location.hash = 'trades'; },
   test: () => { const s = testSignal(); S.tests = [s]; note('signal', `Пробный сигнал: лонг ETH от ${num(s.entry)}`); auto(); },
   exit: v => { const o = S.orders.find(x => x.id === v); if (!o) return; if (o.st === 'pending') { o.st = 'cancelled'; o.closedAt = Date.now(); note('cancel', `${DIR[o.dir]} ETH: ордер снят вручную`); } else { M.close(o, pxOf(o), Date.now(), 'hand'); events(o, ['done']); } },
@@ -384,7 +433,8 @@ const ACT = {
   wipe: () => { S.orders = []; S.feed = []; S.tests = []; S.unread = 0; S.start = 10000; shut(); toast('Демо-счёт обновлён'); },
   feed: () => { S.unread = 0; show(`<div class="row"><h2 style="margin:0">Уведомления</h2><button data-act="shut">Закрыть</button></div><ul class="list">${S.feed.map(f => `<li><div>${esc(f.text)}<small>${when(f.t)}</small></div></li>`).join('') || '<li>Пока пусто.</li>'}</ul>`); }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || !ready) return; ACT[b.dataset.act](b.dataset.v); save(); paint(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || !ready) return; if (ACT[b.dataset.act](b.dataset.v) === false) return; save(); paint(); });
+document.addEventListener('toggle', e => { if (e.target.id === 'deals' && e.target.isConnected) dealsOpen = e.target.open; }, true);
 const closeMenu = () => { if (homeOpen) { homeOpen = false; paint(); } };
 document.addEventListener('click', e => { if (homeOpen && !e.target.closest('.drop') && document.contains(e.target)) closeMenu(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { shut(); closeMenu(); } });
@@ -402,7 +452,7 @@ addEventListener('hashchange', () => { homeOpen = false; paint(); scrollTo(0, 0)
 self.volnaPerm = () => paint();
 document.addEventListener('visibilitychange', () => { if (APK && ready && !document.hidden && tab() === 'profile') paint(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; paint(true); });
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(charts, 150); });
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { charts(); if (!$('#sheet').hidden && $('#c-deal')) dealCandles(); }, 150); });
 if ('serviceWorker' in navigator) try {   // вышла новая версия: сразу после запуска перезагрузиться, позже — когда приложение свернут
   const t0 = Date.now(); let had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } const go = () => { try { sessionStorage.removeItem('intro'); } catch {} location.reload(); }; if (Date.now() - t0 < 15000 && $('#sheet').hidden) go(); else document.addEventListener('visibilitychange', () => { if (document.hidden) go(); }, { once: true }); });
