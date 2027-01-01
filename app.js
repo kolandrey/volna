@@ -411,7 +411,7 @@ if ('serviceWorker' in navigator) try {   // вышла новая версия:
 
 (async () => {
   try { D = await get('data/snapshot.json'); } catch { $('#main').innerHTML = '<h1>Не удалось загрузить сигналы</h1><p>Проверьте интернет и откройте приложение ещё раз.</p>'; return; }
-  price = D.price; if (!M.STRATEGIES.some(s => s.k === S.set.strat)) S.set.strat = 'c3';
+  price = D.price; if (!M.STRATEGIES.some(s => s.k === S.set.strat)) S.set.strat = 'c3'; delete S.set.picks.lab;   // лаборатория закрыта 01.01.2027
   try { price = +(await get(OKX + 'ticker?instId=ETH-USDT')).data[0].last; live = true; } catch {}
   ready = true; paint(); await catchUp(); await quote(); fresh();
   setInterval(() => { if (!document.hidden) quote(); }, 5000); setInterval(() => { if (!document.hidden) fresh(); }, 120000);
